@@ -1,0 +1,6 @@
+{
+  "extraKnownMarketplaces": {
+    "watane-mods": { "source": { "source": "github", "repo": "civic-tech-pioneer/watane-mods" } }
+  },
+  "enabledPlugins": { "factory@watane-mods": true }
+}
