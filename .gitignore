@@ -3,3 +3,4 @@ logic/target/
 .DS_Store
 factory/runs/
 .claude/worktrees/
+logic/Cargo.lock
