@@ -86,7 +86,8 @@ agent describe what the product allows or enables.
   channel needs a coding agent with watane-dev, a web host for the channel and the writer's own login
   there, and their confirmation in their watane app; GitHub Pages needs their own git login or their
   agent.
-- **F-PUB-6** blog-based shows the writer their address once they have chosen a backend.
+- **F-PUB-6** blog-based shows the writer their address: for GitHub Pages, once they have chosen it;
+  for their own channel, once its first release has given the channel's link.
 - **F-PUB-7** If a writer publishes before they have chosen a backend, blog-based refuses and says
   that a backend is needed.
 
