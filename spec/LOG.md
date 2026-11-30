@@ -3,6 +3,25 @@
 Append-only, newest first. A record: it explains why the documents say what they say, and is never
 cited as a rule.
 
+## 2026-11-30: publish backends designed; O-1 closed (S219)
+
+The human (BB-PUBLISH, relayed by the sync session): "I would say a configurable back-end, including
+GitHub pages or our own channel, but we need an abstraction to cover either."
+
+- F-PUB-1 to F-PUB-7 added (2.5 Publishing; F-PUB-1 said, the rest inferred from it and from V6)
+- F-FOLLOW-1 to F-FOLLOW-9 added (2.6 Following; inferred: "a follower reads either")
+- F-AGENT-4 added (inferred from F-AGENT-1: the tools reach what the page reaches)
+- Quality: "nothing in this version sends them elsewhere" replaced: posts leave only when their writer
+  publishes them, through the writer's own tools; GitHub reads are the only network use
+- Later: publishing and following writers moved into Requirements; a third backend, unfollow, a
+  difference of followed versions and a readable Pages site added to Later
+- retired: O-1 (answered: BB-PUBLISH, a configurable backend)
+- TECHNICAL 3.2, 4.1, 4.2, 5.5 to 5.10 added; 1, 2, 6 and 7 extended (S219 design; built by S220)
+- decided by the build team inside the sketch: GitHub writers are read from
+  raw.githubusercontent.com, since watane grants network hosts per release by exact name only; the
+  own channel carries posts as releases of a post pack answering a collect, since watane's channel
+  holds only release and listing statements
+
 ## 2026-11-30: adopted by spec-adopt
 
 The documents were drafted from the post `posts/blog-based-development.md` (draft 2, 2026-11-19) in
