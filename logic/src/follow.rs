@@ -97,7 +97,7 @@ impl Guest for Mod {
         let repo = match format::parse_address(&w.address) {
             Ok(Writer::Github(repo)) => repo,
             _ => {
-                w.error = Some(CHANNEL_LATER.into());
+                w.error = Some(capped(CHANNEL_LATER.into()));
                 put_json(&key(k), &w);
                 return Ok(Progress { kept: 0, remaining: 0, error: w.error });
             }
@@ -118,7 +118,7 @@ impl Guest for Mod {
                 Ok(Progress { kept: 0, remaining, error: None })
             }
             Err(e) => {
-                w.error = Some(format!("{}: the read could not start: {e}", w.address));
+                w.error = Some(capped(format!("{}: the read could not start: {e}", w.address)));
                 put_json(&key(k), &w);
                 Ok(Progress { kept: 0, remaining, error: w.error })
             }
@@ -242,7 +242,7 @@ fn index_ended(k: usize, mut r: ReadState, answer: Answer) {
         Ok(index) => index,
         Err(e) => {
             // F-FOLLOW-8: the cause is kept, nothing else changes.
-            w.error = Some(e);
+            w.error = Some(capped(e));
             put_json(&key(k), &w);
             kv::delete(&read_key(k));
             return;
@@ -334,11 +334,22 @@ fn next(k: usize, mut r: ReadState) {
     }
     if r.in_flight.is_empty() {
         let mut w = state(k);
-        w.error = skipped(&w.address, &r.skipped);
+        w.error = skipped(&w.address, &r.skipped).map(capped);
         put_json(&key(k), &w);
         kv::delete(&read_key(k));
     } else {
         put_json(&read_key(k), &r);
+    }
+}
+
+/// At most this many characters of an error are kept for a writer.
+const ERROR_CHARS: usize = 300;
+
+/// Every error kept for a writer goes through here: cut at a character boundary, ending with "…".
+fn capped(e: String) -> String {
+    match e.char_indices().nth(ERROR_CHARS - 1) {
+        Some((at, _)) if e.chars().count() > ERROR_CHARS => format!("{}…", &e[..at]),
+        _ => e,
     }
 }
 
@@ -642,6 +653,27 @@ mod tests {
         kv::imp::GENERATION.with(|g| *g.borrow_mut() = 2);
         <Mod as Following>::refresh(ALICE.into()).unwrap();
         assert_eq!(gets().len(), 2);
+    }
+
+    #[test]
+    fn ac2_a_hostile_index_leaves_a_short_error() {
+        let long = "é".repeat(4 * 1024 * 1024 / 2);
+        let bodies = [
+            format!("{{\"format\":\"{long}\"}}"),
+            format!("{{\"{}\":1}}", "f".repeat(2000)),
+        ];
+        for body in bodies {
+            follow_alice();
+            <Mod as Following>::refresh(ALICE.into()).unwrap();
+            let s = gets().last().unwrap().0.clone();
+            deliver(&s, 200, body.as_bytes());
+            let e = error().expect("an error");
+            assert!(e.chars().count() <= 300 && e.starts_with("github:alice/notes@main"), "{e}");
+        }
+        assert_eq!(capped("ab".into()), "ab");
+        assert_eq!(capped("x".repeat(300)), "x".repeat(300));
+        assert_eq!(capped("é".repeat(301)).chars().count(), 300);
+        assert!(capped("é".repeat(301)).ends_with('…'));
     }
 
     #[test]
