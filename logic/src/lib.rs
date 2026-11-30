@@ -1,6 +1,9 @@
 //! Posts and their versions in the private state of the mod (TECHNICAL 4), titles and line differences (TECHNICAL 5).
 wit_bindgen::generate!({ path: "../wit", world: "blog-based", generate_all });
 
+mod codec;
+mod format;
+
 use exports::mods::blog_based::posts::{Change, Guest, Line, Post, Summary};
 use serde::{Deserialize, Serialize};
 use watane::host::state;
