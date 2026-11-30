@@ -1,6 +1,14 @@
 # The factory's slow loop (.claude/factory/README.md, "Two feedback loops"): the project's gate
 # (factory/config.toml `gate`) on a clean runner, for every pull request to main and every push to
 # main. The ruleset requires its `gate` check. Written by the factory's sync.sh: edit it there.
+#
+# blog-based (S224, #16): the gate runs on Linux. On macos-15 it was cancelled after 15 to 19 minutes
+# in 3 of 7 runs on 2026-11-30; the API shows each cancelled job with no runner and no steps: it
+# waited for a macOS runner and never started (passing jobs waited 5 to 10 minutes too). The gate
+# (doctor, then contract and unit tests, all WebAssembly) needs nothing of macOS; it ran there only
+# because watane's release ships only an aarch64-apple-darwin build. Here watane and watane-dev are
+# built from the same tag, as .claude/factory/cloud-setup.sh does in the cloud, and cached. The
+# macOS checks run in delivery.yml, whose `watane-dev serve` runs every test before it starts.
 name: factory
 
 on:
@@ -17,21 +25,38 @@ concurrency:
   group: factory-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  WATANE_TAG: v0.1.1
+
 jobs:
   gate:
-    runs-on: macos-15  # arm64: watane's release ships only aarch64-apple-darwin
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: watane-dev from watane's release (a mod's gate needs it)
+      - name: watane and watane-dev, cached
+        id: cache
         if: hashFiles('wit/world.wit') != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            ~/watane
+            ~/.cache/watane-dev/vendor
+          key: watane-${{ env.WATANE_TAG }}-${{ runner.os }}-${{ runner.arch }}-1
+      - name: watane and watane-dev from watane's tag (a mod's gate needs them)
+        if: hashFiles('wit/world.wit') != ''
+        timeout-minutes: 20
         run: |
-          gh release download v0.1.1 --repo civic-tech-pioneer/watane -p 'watane-*-aarch64-apple-darwin.tar.gz' -O - | tar xz -C "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP"/watane-*/bin >> "$GITHUB_PATH"
           rustup target add wasm32-wasip2
+          if [ "${{ steps.cache.outputs.cache-hit }}" != true ]; then
+            cargo install --locked --root ~/watane --git https://github.com/civic-tech-pioneer/watane --tag "$WATANE_TAG" watane-dev watane-host
+            # The crate allowlist (doctor's env.allowlist): run the fix that doctor gives, once.
+            fix=$(WATANE_HOME=$(mktemp -d) ~/watane/bin/watane-dev doctor --json | python3 -c 'import json,sys; print("\n".join(e["fix"] for e in json.load(sys.stdin)["errors"] if e["code"] == "env.allowlist"))' || true)
+            [ -z "$fix" ] || sh -c "$fix"
+          fi
+          echo ~/watane/bin >> "$GITHUB_PATH"
       - name: gate
+        timeout-minutes: 10
         run: bash -c "$(sed -n 's/^gate *= *"\(.*\)".*/\1/p' factory/config.toml | head -1)"
