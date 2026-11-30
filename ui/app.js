@@ -1,10 +1,157 @@
-const count = document.getElementById('count');
-const alert = document.getElementById('error');
-const show = (value) => { count.textContent = String(value); alert.textContent = ''; };
-const fail = (error) => { alert.textContent = error.message; };
-const read = () => watane.call('api.get').then(show, fail);
-document.getElementById('add').addEventListener('click', () => watane.call('api.add').then(show, fail));
-watane.on((message) => {
-  if (message.type === 'event' && message.function === 'counted') show(message.args.count);
-  else if (message.type === 'changed') read();
+const $ = (id) => document.getElementById(id);
+const alertLine = $('error');
+const textBox = $('text');
+const versions = $('versions');
+const from = $('from');
+const to = $('to');
+
+// id: open post (null for a new one); latest: its newest version; viewing: version shown;
+// base: the text last loaded or saved, to tell unsaved edits from none.
+const state = { id: null, latest: 0, viewing: null, base: '' };
+
+const fail = (error) => { alertLine.textContent = (error && error.message) || String(error); };
+const clear = () => { alertLine.textContent = ''; };
+// Calls a function; resolves with the value, shows an err reply or a rejection in the alert line and resolves null.
+const call = (fn, args) => watane.call(fn, args === undefined ? null : args).then((reply) => {
+  if (reply && typeof reply === 'object' && 'err' in reply) { fail({ message: String(reply.err) }); return null; }
+  if (reply && typeof reply === 'object' && 'ok' in reply) return reply.ok;
+  return reply;
+}, (error) => { fail(error); return null; });
+
+const readOnly = () => state.viewing !== null && state.viewing !== state.latest;
+const dirty = () => !readOnly() && textBox.value !== state.base;
+
+function fillSelect(select, count, selected) {
+  select.replaceChildren();
+  for (let n = 1; n <= count; n++) {
+    const option = document.createElement('option');
+    option.value = String(n);
+    option.textContent = 'v' + n;
+    select.appendChild(option);
+  }
+  if (selected) select.value = String(selected);
+  select.disabled = count === 0;
+}
+
+function renderEditor() {
+  const open = state.id !== null;
+  $('heading').textContent = open ? 'Post ' + state.id : 'New post';
+  fillSelect(versions, state.latest, state.viewing);
+  const f = from.value, t = to.value;
+  fillSelect(from, state.latest, f && Number(f) <= state.latest ? f : 1);
+  fillSelect(to, state.latest, t && Number(t) <= state.latest ? t : state.latest);
+  $('compare').disabled = state.latest < 1;
+  textBox.readOnly = readOnly();
+  $('save').disabled = readOnly();
+}
+
+function load(post) {
+  state.id = post.id;
+  state.latest = post.latest;
+  state.viewing = post.version;
+  state.base = post.text;
+  textBox.value = post.text;
+  $('note').textContent = readOnly() ? 'Version v' + post.version + ' is read-only; the latest is v' + post.latest + '.' : '';
+  renderEditor();
+}
+
+function renderList(list) {
+  const ul = $('posts');
+  ul.replaceChildren();
+  $('empty').hidden = list.length > 0;
+  for (const item of list) {
+    const li = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    const title = document.createElement('span');
+    title.textContent = item.title;
+    const v = document.createElement('span');
+    v.className = 'v';
+    v.textContent = 'v' + item.version;
+    button.append(title, v);
+    if (item.id === state.id) button.setAttribute('aria-current', 'true');
+    button.addEventListener('click', () => openPost(item.id, null));
+    li.appendChild(button);
+    ul.appendChild(li);
+  }
+}
+
+const refreshList = () => call('posts.list').then((list) => { if (list) renderList(list); });
+
+function openPost(id, version) {
+  return call('posts.read', { id, version }).then((post) => {
+    if (!post) return;
+    clear();
+    $('diff').replaceChildren();
+    load(post);
+    refreshList();
+  });
+}
+
+function newPost() {
+  state.id = null; state.latest = 0; state.viewing = null; state.base = '';
+  textBox.value = '';
+  $('note').textContent = '';
+  $('diff').replaceChildren();
+  clear();
+  renderEditor();
+  refreshList();
+}
+
+function save() {
+  const id = state.id;
+  return call('posts.write', { id, text: textBox.value }).then((summary) => {
+    if (!summary) return;
+    clear();
+    return openPost(summary.id, null);
+  });
+}
+
+function compare() {
+  if (state.id === null) return;
+  call('posts.diff', { id: state.id, from: Number(from.value), to: Number(to.value) }).then((lines) => {
+    if (!lines) return;
+    clear();
+    const box = $('diff');
+    box.replaceChildren();
+    for (const line of lines) {
+      const row = document.createElement('div');
+      row.className = line.change;
+      row.textContent = (line.change === 'added' ? '+ ' : line.change === 'removed' ? '- ' : '  ') + line.text;
+      box.appendChild(row);
+    }
+    if (lines.length === 0) box.textContent = 'No lines.';
+  });
+}
+
+// A change from elsewhere (the agent, another tab): refresh the list, and the open post unless it holds unsaved edits.
+function changed() {
+  refreshList();
+  if (state.id === null) return;
+  call('posts.read', { id: state.id, version: null }).then((post) => {
+    if (!post || post.id !== state.id) return;
+    if (post.latest === state.latest) return;
+    if (dirty()) {
+      state.latest = post.latest;
+      renderEditor();
+      $('note').textContent = 'A newer version (v' + post.latest + ') exists. Your edits are kept; saving makes a new version after it.';
+    } else if (!readOnly()) {
+      load(post);
+    } else {
+      state.latest = post.latest;
+      renderEditor();
+      $('note').textContent = 'A newer version (v' + post.latest + ') exists.';
+    }
+  });
+}
+
+versions.addEventListener('change', () => {
+  const n = Number(versions.value);
+  if (dirty() && !window.confirm('Discard your unsaved edits?')) { versions.value = String(state.viewing); return; }
+  openPost(state.id, n);
 });
+$('new').addEventListener('click', newPost);
+$('save').addEventListener('click', save);
+$('compare').addEventListener('click', compare);
+watane.on((message) => { if (message.type === 'changed') changed(); });
+newPost();
