@@ -4,12 +4,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Blog based</title>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 <h1>Blog based</h1>
-<p id="count">0</p>
-<button id="add">Add</button>
 <p id="error" role="alert"></p>
+<div class="layout">
+  <section aria-label="Posts">
+    <h2>Posts</h2>
+    <button id="new" type="button">New post</button>
+    <p id="empty" hidden>No posts yet.</p>
+    <ul id="posts"></ul>
+  </section>
+  <section aria-label="Editor">
+    <h2 id="heading">New post</h2>
+    <label for="versions">Version</label>
+    <select id="versions" disabled></select>
+    <textarea id="text" rows="14" aria-label="Post text (markdown)"></textarea>
+    <p id="note" role="status"></p>
+    <button id="save" type="button">Save</button>
+    <h2>Compare</h2>
+    <label for="from">From</label> <select id="from" disabled></select>
+    <label for="to">to</label> <select id="to" disabled></select>
+    <button id="compare" type="button" disabled>Compare</button>
+    <pre id="diff" aria-label="Differences"></pre>
+  </section>
+</div>
 <script src="/watane.js"></script>
 <script src="app.js"></script>
 </body>

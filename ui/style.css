@@ -1,0 +1,19 @@
+:root { color-scheme: light dark; --add-bg: #d4f4d9; --add-fg: #0b4a1a; --del-bg: #fbd9d9; --del-fg: #7a1010; }
+@media (prefers-color-scheme: dark) {
+  :root { --add-bg: #12351c; --add-fg: #a6f0b5; --del-bg: #4a1818; --del-fg: #ffb3b3; }
+}
+body { font-family: system-ui, sans-serif; max-width: 60rem; margin: 0 auto; padding: 0 16px 2rem; line-height: 1.4; }
+.layout { display: flex; flex-wrap: wrap; gap: 1.5rem; }
+.layout > section:first-child { flex: 1 1 14rem; }
+.layout > section:last-child { flex: 3 1 24rem; min-width: 0; }
+ul { list-style: none; padding: 0; }
+li button { width: 100%; text-align: left; margin: 2px 0; }
+li button[aria-current="true"] { font-weight: bold; }
+.v { opacity: .7; margin-left: .5em; }
+textarea { display: block; width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace; margin: .5rem 0; }
+#error { color: var(--del-fg); background: var(--del-bg); padding: 0 .5em; }
+#error:empty { display: none; }
+#diff { white-space: pre-wrap; overflow-x: auto; }
+#diff div { padding: 0 .4em; }
+#diff .added { background: var(--add-bg); color: var(--add-fg); }
+#diff .removed { background: var(--del-bg); color: var(--del-fg); }
