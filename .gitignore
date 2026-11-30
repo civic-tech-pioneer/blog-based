@@ -1,3 +1,5 @@
 logic.wasm
 logic/target/
 .DS_Store
+factory/runs/
+.claude/worktrees/
