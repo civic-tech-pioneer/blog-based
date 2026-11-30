@@ -9,6 +9,8 @@ const to = $('to');
 // editing: the text box is editable (a new post, or the version shown was the latest when loaded;
 // it stays so when another writer saves, so unsaved edits can still be saved as the next version);
 // base: the text last loaded or saved, to tell unsaved edits from none.
+let showingNewest = false; // the note says "Showing v<n>, the newest." and the text still equals the loaded text
+let checkNote = false; // the Check note says "Checking…" and waits for the first `changed`
 const state = { id: null, latest: 0, viewing: null, editing: true, base: '' };
 
 const fail = (error) => { alertLine.textContent = (error && error.message) || String(error); };
@@ -58,6 +60,7 @@ function load(post) {
   state.viewing = post.version;
   state.editing = post.version === post.latest;
   state.base = post.text;
+  showingNewest = false;
   textBox.value = post.text;
   $('note').textContent = readOnly() ? 'Version v' + post.version + ' is read-only; the latest is v' + post.latest + '.' : '';
   renderEditor();
@@ -98,6 +101,7 @@ function openPost(id, version) {
 
 function newPost() {
   state.id = null; state.latest = 0; state.viewing = null; state.editing = true; state.base = '';
+  showingNewest = false;
   textBox.value = '';
   $('note').textContent = '';
   $('diff').replaceChildren();
@@ -163,9 +167,10 @@ $('save').addEventListener('click', save);
 // Edits undone back to the loaded text while a newer version exists: nothing holds the editor on the
 // old version any more, so show the newest.
 textBox.addEventListener('input', () => {
+  if (showingNewest && textBox.value !== state.base) { showingNewest = false; $('note').textContent = ''; }
   if (state.id !== null && !readOnly() && !dirty() && state.viewing !== state.latest) {
     openPost(state.id, null).then(() => {
-      if (state.viewing === state.latest) $('note').textContent = 'Showing v' + state.latest + ', the newest.';
+      if (state.viewing === state.latest) { showingNewest = true; $('note').textContent = 'Showing v' + state.latest + ', the newest.'; }
     });
   }
 });
@@ -242,8 +247,15 @@ function renderWriters(list) {
   for (const writer of list) {
     const li = document.createElement('li');
     li.className = 'writer';
-    const head = document.createElement('strong');
-    head.textContent = writer.name + ' (' + writer.address + ')';
+    // The address is the writer's identity; the name is only her claim, in its own element.
+    const head = document.createElement('div');
+    const address = document.createElement('code');
+    address.className = 'address';
+    address.textContent = writer.address;
+    const claim = document.createElement('span');
+    claim.className = 'claim';
+    claim.textContent = ' calls themselves \u201c' + writer.name + '\u201d';
+    head.append(address, claim);
     li.appendChild(head);
     if (writer.waiting) {
       const w = document.createElement('div');
@@ -262,13 +274,7 @@ function renderWriters(list) {
       label.textContent = post.title + ' (latest v' + post.version + ') ';
       const pick = document.createElement('select');
       pick.setAttribute('aria-label', 'Version of ' + post.title);
-      for (let n = 1; n <= post.version; n++) {
-        const option = document.createElement('option');
-        option.value = String(n);
-        option.textContent = 'v' + n;
-        if (n === post.version) option.selected = true;
-        pick.appendChild(option);
-      }
+      fillSelect(pick, post.version, post.version);
       const open = document.createElement('button');
       open.type = 'button';
       open.textContent = 'Read';
@@ -296,17 +302,20 @@ $('follow').addEventListener('submit', (event) => {
 $('check').addEventListener('click', async () => {
   const note = $('check-note');
   note.textContent = '';
+  checkNote = false;
   const list = await call('following.writers');
   if (!list) return;
+  if (list.length === 0) { note.textContent = 'No writers to check.'; return; }
   // refresh starts the read and answers at once (TECHNICAL 5.9); new versions come with `changed`.
   const problems = [];
   for (const writer of list) {
     const r = await call('following.refresh', { writer: writer.id });
     if (r && r.error) problems.push(writer.name + ': ' + r.error);
   }
-  note.textContent = problems.length ? 'Not all asked: ' + problems.join('; ') : 'Checking… new posts show as they arrive.';
+  if (problems.length) note.textContent = 'Could not check: ' + problems.join('; ');
+  else { note.textContent = 'Checking… new posts show as they arrive.'; checkNote = true; }
   readWriters();
 });
 
-watane.on((message) => { if (message.type === 'changed') { changed(); readBackend(); readWriters(); } });
+watane.on((message) => { if (message.type === 'changed') { if (checkNote) { checkNote = false; $('check-note').textContent = ''; } changed(); readBackend(); readWriters(); } });
 newPost();
