@@ -7,7 +7,9 @@ cites these sections as `TECHNICAL <n>`.
 Publishing and following (3.2, 4.1, 4.2, 5.5 to 5.10, and their rows in 6 and 7) are designed and
 not built yet; the build slice that builds them follows this design. Watane's rules cited here are
 watane's `spec/TECHNICAL.md` (W2, W13, W26, W30, W34, the grants of section 3 and the network grant
-of host 6.8) and watane's `dist/TECHNICAL.md` 4.1 to 4.3.
+of host 6.8), watane's `dist/TECHNICAL.md` 4.1 to 4.3, `host/TECHNICAL.md` 6.2 (limits),
+`dev/TECHNICAL.md` 6.3 (the build copy) and 10.4.1 (`publish --push`), and `pkg/TECHNICAL.md` 6.1
+and 6.3 (what a package holds, and its size).
 
 ## 1. Constraints
 
@@ -45,7 +47,12 @@ F-AGENT-4).
 
 Realises: F-WRITE-*, F-VER-*, F-AGENT-1
 
-The mod exports one interface, `posts`, and imports only `watane:host/state`:
+### 3.1 Posts
+
+Realises: F-WRITE-*, F-VER-*, F-AGENT-1
+
+In 0.1.0 the mod exports one interface, `posts`, and imports only `watane:host/state`; 3.2 adds to
+it in 0.2.0:
 
 ```wit
 interface posts {
@@ -100,24 +107,26 @@ interface publish {
   /// A GitHub repository whose branch GitHub Pages serves.
   record repository { owner: string, repo: string, branch: string }
   variant backend {
-    /// The writer's own watane channel, by its link `watane:<key>@<base>`.
-    channel(string),
+    /// The writer's own watane channel, by its link `watane:<key>@<base>`; none before the
+    /// channel's first release, which gives the key and the base (5.7).
+    channel(option<string>),
     github(repository),
   }
-  /// `address` is the writer's address (4.2), none until a backend is chosen.
+  /// `address` is the writer's address (4.2), none until a backend is chosen and, for a
+  /// channel, until its link is given.
   record settings { backend: option<backend>, name: string, address: option<string> }
   /// One file to put on the backend: a path relative to the folder the writer's tools push.
   record file { path: string, text: string }
+  /// The files, and the steps that put them on the backend, in order (5.7, 5.8).
+  record delivery { files: list<file>, steps: list<string> }
 
-  settings: func() -> settings;
+  current: func() -> settings;
   /// Chooses the backend and the name followers see.
   choose: func(backend: backend, name: string) -> result<settings, string>;
   /// Publishes versions 1 to `version` of post `id`; answers the post's highest published version.
   publish: func(id: string, version: u32) -> result<summary, string>;
-  /// Every post with a published version, oldest first, at its highest published version.
-  published-posts: func() -> list<summary>;
-  /// The files for the chosen backend (5.7, 5.8).
-  site: func() -> result<list<file>, string>;
+  /// The files for the chosen backend and what to do with them (5.7, 5.8).
+  site: func() -> result<delivery, string>;
 }
 
 /// The writers this person follows, and their posts as kept.
@@ -135,7 +144,8 @@ interface following {
 
   follow: func(address: string) -> result<writer, string>;
   writers: func() -> list<writer>;
-  /// Reads the writer's backend and keeps up to 8 new versions; call again while `remaining` > 0.
+  /// Reads the writer's backend and keeps a batch of new versions (5.9); call again while
+  /// `remaining` > 0, `kept` > 0 and `error` is none.
   refresh: func(writer: string) -> result<progress, string>;
   read: func(writer: string, id: string, version: option<u32>) -> result<followed, string>;
 }
@@ -153,14 +163,23 @@ interface published {
 ```
 
 Refusals, as the `err` string: `a backend is needed` (F-PUB-7), `no post <id>`,
-`post <id> has no version <n>`, `nothing is published yet`, `a name needs 1 to 64 characters`,
+`post <id> has no version <n>`, `nothing is published yet`, `a name needs 1 to 56 characters`,
+`a name breaks watane's text rules: <rule>`, `the title of <id> version <n> breaks watane's text
+rules: <rule>`, `a channel pack holds at most 32 MiB of published text`,
 `not a channel link: <why>`, `not a GitHub repository: <why>`, `blog-based follows watane:<key>@<base>#blog-based-posts, github:<owner>/<repo>[@<branch>] or https://github.com/<owner>/<repo>`
 (F-FOLLOW-2), `not following <writer>`, `<writer> has no post <id>`,
 `<writer>'s post <id> has no version <n>`. A backend that cannot be read is not a refusal:
 `refresh` answers `ok` with the cause in `progress.error` and keeps it in `writer.error`, so the
 cause is kept with the call's other writes (F-FOLLOW-8).
 
-The MCP tools follow the rule above: `blog-based_publish_<fn>` and `blog-based_following_<fn>`.
+The MCP tools follow the rule above: `blog-based_publish_<fn>` (`blog-based_publish_current`,
+`_choose`, `_publish`, `_site`) and `blog-based_following_<fn>`.
+
+Names and titles follow watane's text rules (dist 4.1, the table "Text rules"), with no rule of
+blog-based's own: a writer's name is checked by the `name` row, except that `choose` allows at most
+56 characters so that the pack's mod name `<name>'s posts` stays within pkg 4.2's 64; a title by the
+`reason` row (1 to 280 characters, the same refused characters). `publish` checks the title (5.2) of
+each version it publishes; a reader checks the name and the titles of an index (4.2).
 
 ## 4. Formats
 
@@ -178,6 +197,7 @@ preview host keeps it, while `watane-dev serve --stop` deletes that home, state 
 | `post/<id>/<n>` | the UTF-8 text of version n, as saved |
 
 - A post id is `p<number>`, from `next`, which only grows: an id is never given twice (F-WRITE-6).
+  The number is a u32 (at most 4 294 967 295), the bound that readers of 4.2 check.
 - Version n of a post is written once and never rewritten or deleted.
 - Later slices record sources by post id and version number, so both stay as they are; a followed
   post is named by its writer id (4.2) and its post id.
@@ -188,11 +208,11 @@ Realises: F-PUB-1, F-PUB-2, F-FOLLOW-4, F-FOLLOW-7, F-KEEP-1
 
 | Key | Value |
 |---|---|
-| `publish/settings` | JSON `{"backend": {"channel": "<link>"} \| {"github": {"owner", "repo", "branch"}}, "name": "<name>"}`; absent: no backend |
+| `publish/settings` | JSON `{"backend": {"channel": "<link>" \| null} \| {"github": {"owner", "repo", "branch"}}, "name": "<name>"}`; absent: no backend |
 | `published/<id>` | JSON number: the highest published version of post `<id>`; it only grows |
 | `writers` | JSON array of writer ids (4.2), in the order followed |
 | `writer/<k>` | JSON `{"address", "name", "posts": [{"id", "latest", "title"}], "error": <text or null>, "changed": [["<id>", <n>], ...]}` for the k-th writer of `writers`, from 1 |
-| `writer/<k>/index` | the last index read from the backend that passed 4.2's reader rules, as JSON |
+| `writer/<k>/index` | the last index read from the backend that passed 4.2's reader rules, as JSON; written only when it differs from the one kept |
 | `writer/<k>/<id>/<n>` | the UTF-8 text of version n of the writer's post, as first kept; never rewritten |
 | `writer/<k>/<id>/<n>/sha256` | the lowercase hex SHA-256 of that text |
 
@@ -200,8 +220,10 @@ Realises: F-PUB-1, F-PUB-2, F-FOLLOW-4, F-FOLLOW-7, F-KEEP-1
 
 Realises: F-PUB-2, F-PUB-3, F-PUB-4, F-PUB-6, F-FOLLOW-1, F-FOLLOW-2
 
-Both backends carry the same files, format 1, in a folder `blog-based/`: at the root of the
-published branch on GitHub, under `logic/site/` in a post pack.
+Both backends carry the same content, format 1. On GitHub it is the files below, in a folder
+`blog-based/` at the root of the published branch. A post pack carries the same index and texts as
+Rust data in `logic/src/site.rs` (5.7), because watane-dev's build copies only `wit/**`,
+`logic/Cargo.toml` and `logic/src/**/*.rs` (dev 6.3).
 
 ```text
 blog-based/
@@ -224,10 +246,13 @@ blog-based/
 - The text files end in `.txt` so that GitHub Pages serves them as they are: it renders `.md`
   files even without front matter.
 - A reader ignores fields it does not know; a later format that changes a meaning has another
-  `format` number. A reader refuses: a `format` other than 1 (`<writer> publishes format <n>`), an id
-  that is not `p<number>`, versions that are not 1 to n in order, a `sha256` that is not 64
-  lowercase hex, a name of 0 or more than 64 characters, an `index.json` or a text above 4 MiB, a text
-  whose SHA-256 is not its index's (that version stays to be read), and more than 10 000 posts.
+  `format` number. A reader refuses: a `format` other than 1 (`<writer> publishes format <n>`), an
+  id that is not `p` and a number from 1 to 4 294 967 295 (u32) without leading zeros, versions that
+  are not 1 to n in order, a `sha256` that is not 64 lowercase hex, a name or a title that breaks
+  watane's text rules (3.2), an `index.json` or a text above 4 MiB, and more than 10 000 posts.
+- A text whose SHA-256 is not its index's is not kept: the read skips it, names it in the error
+  (`<writer>: <id> version <n> does not match its index`) and goes on to the next version; the
+  version stays to be read.
 - `writer` is the publisher's own claim; a follower of GitHub uses the address it followed instead.
 
 Addresses (F-PUB-6, F-FOLLOW-1):
@@ -235,6 +260,7 @@ Addresses (F-PUB-6, F-FOLLOW-1):
 ```abnf
 address = channel / github / github-url
 channel = "watane:" key "@" base "#blog-based-posts"   ; watane dist 4.2: a link to the writer's post pack
+base    = <dist 4.2 base>                              ; the channel's base URL, as dist 4.2 defines it
 github  = "github:" owner "/" repo [ "@" branch ]      ; branch defaults to "main"
 github-url = "https://github.com/" owner "/" repo ["/"]   ; read as github: with branch "main"
 owner   = 1*39( ALPHA / DIGIT / "-" )                  ; not starting or ending with "-"
@@ -320,14 +346,17 @@ finds it from the address alone.
 
 Realises: F-PUB-1, F-PUB-2, F-PUB-3, F-PUB-4, F-PUB-6, F-PUB-7
 
-- `choose` checks the backend (a channel link of 4.2 without the `#` part, or a repository of 4.2's
-  grammar) and the name, and writes `publish/settings`. Changing the backend keeps every
-  `published/<id>`: the next `site` carries all of them to the new backend.
-- `publish(id, n)` refuses with no backend, an unknown post or version; else it sets
-  `published/<id>` to the larger of n and its value. It never lowers it (F-PUB-4).
-- `site` refuses with no backend or nothing published; else it answers the files of the chosen
-  backend (5.7, 5.8), built only from versions 1 to `published/<id>` of each post (F-PUB-3). Equal
-  state gives equal files.
+- `choose` checks the backend (none, or a channel link of 4.2 without the `#` part, for a channel;
+  a repository of 4.2's grammar for GitHub) and the name (3.2), and writes `publish/settings`.
+  Changing the backend keeps every `published/<id>`: the next `site` carries all of them to the new
+  backend.
+- `publish(id, n)` refuses with no backend, an unknown post or version, or a title of versions 1 to
+  n that breaks watane's text rules (3.2); else it sets `published/<id>` to the larger of n and its
+  value. It never lowers it (F-PUB-4).
+- `site` refuses with no backend, or with nothing published (except for a channel with no link yet,
+  5.7); else it answers the files of the chosen backend and the steps that put them there (5.7,
+  5.8), built only from versions 1 to `published/<id>` of each post (F-PUB-3). Equal state gives
+  equal files.
 
 ### 5.7 The own channel backend
 
@@ -336,22 +365,69 @@ Realises: F-PUB-1, F-PUB-5, F-FOLLOW-3, F-FOLLOW-4
 Watane's channel holds only signed statements about releases and listings (watane dist 4.1, 4.3),
 and only `dist` signs, after the participant's confirmation (W13). So the writer's published
 versions go into their channel as releases of a **post pack**: a mod of their own, slug
-`blog-based-posts`, whose logic answers the collect `published` from files built into it.
+`blog-based-posts`, whose logic answers the collect `published` from data built into it.
 
-- Writer side: `site` answers the pack's whole folder: `mod.toml` (name `<name>'s posts`),
-  `wit/world.wit` (`package mods:blog-based-posts@1.0.<t>;` and `world blog-based-posts { export
+A channel needs, besides blog-based: a coding agent with watane-dev, a web host for the channel's
+site folder (by default a GitHub repository of the writer's, pushed with their own `gh` login by
+`watane-dev publish --push`, dev 10.4.1), and the writer's confirmation of each release in the
+watane app (F-PUB-5).
+
+The pack's files, as `site` answers them:
+- `mod.toml`: `name = "<name>'s posts"` and `summary = "Published posts of <name>"`, each written as
+  a TOML basic string with `"`, `\` and every control character escaped, so the file holds only
+  these two keys whatever the name.
+- `wit/world.wit`: `package mods:blog-based-posts@1.0.<t>;` and `world blog-based-posts { export
   mods:blog-based/published@0.2.0; }`, where t is the number of published versions in all, which
-  only grows), `logic/Cargo.toml`, `logic/src/lib.rs` (fixed code plus one `include_str!` line per
-  file), `logic/site/blog-based/` (4.2) and one contract test. The writer's agent writes them to an
-  empty folder, runs `watane-dev add --release <the blog-based release the writer runs>` (which
-  writes `deps.json`), `watane-dev test --json` and `watane-dev publish --json`; the writer confirms
-  the release in the watane app. A `site` with no new version gives the same t, and the publish
-  refuses it as an existing version, so nothing changes.
+  only grows (0 for the first pack).
+- `logic/Cargo.toml`, `logic/src/lib.rs` (fixed code that answers `index` and `text` from
+  `site.rs`), and `logic/src/site.rs`: the writer key, the name and, per published version, its id,
+  number, title, SHA-256 and text, each string written as a Rust string literal `"<s>"` of
+  `str::escape_debug`, so every text comes back byte for byte (`"#`, `"###`, `\r` and any other
+  character included) and the build reads no file outside `logic/src/` (dev 6.3).
+- `tests/published.json`: one contract test that calls `published.index`.
+
+The writer's steps, in order; `site` answers them as `steps`, with the folder and the ReleaseRef
+filled in:
+1. `choose(channel(none), <name>)`. `site` then answers the first pack: version `1.0.0`, with no
+   versions in it, since the writer key is not known yet; it needs nothing published.
+2. The writer's agent writes the files to an empty folder and runs there
+   `watane-dev add --release <R> --json` (which writes `deps.json`), `watane-dev test --json` and
+   `watane-dev publish --push --no-source --json`; the writer confirms the release in the watane
+   app. `R` is the ReleaseRef of the blog-based release that first exports `published@0.2.0`: a mod
+   cannot read its own release, so it is a constant of the logic, set when that release is
+   published (S220). `--no-source` pushes no source repository: the pack's only source is the
+   published texts, which its package already holds.
+3. The publish result gives the writer key, in `release` (`<key>/blog-based-posts@1.0.0`), and the
+   base, in `push.site.raw`. When `link` is null, the writer sets the site URL in the watane app to
+   `raw` and the agent runs the publish again, as its `next` says (dev 10.4.1). The agent then calls
+   `choose(channel(some("watane:<key>@<base>")), <name>)`; now blog-based shows the address
+   (F-PUB-6).
+4. After each later `publish`, `site` answers the pack at version `1.0.<t>` with every published
+   version, and the agent writes the files over the earlier ones in the same folder and runs the
+   same `test` and `publish` commands. A `site` with no new version gives the same t, and the
+   publish refuses it as an existing version, so nothing changes. A name change alone gives the
+   same t, so followers see it only with the next published version.
+
+Limits: with `--no-source` the package holds only `mod.toml`, `deps.json`, the WIT files and
+`logic.wasm` (pkg 6.1), far from pkg 6.3's 4096 files. The texts live in `logic.wasm`, which is at
+most 64 MiB (pkg 4.9), and in the pack's memory, which is at most 64 MiB (host 6.2). So `site`
+refuses a pack whose published texts exceed 32 MiB in all (`a channel pack holds at most 32 MiB of
+published text`), which leaves the other half for the code and a 4 MiB answer; a writer with more
+publishes on GitHub Pages.
+
 - Follower side: the follower installs the pack in watane from the writer's address and approves its
-  grant (6); watane follows and verifies the writer's channel and updates the pack. blog-based
-  never installs it: it answers `waiting` until a pack answers `index` for that writer key.
-  `refresh` collects `index`, keeps the entries of that writer, and collects `text` for up to 8
-  versions not kept yet; a pack answers only for its own writer key.
+  grant (6); watane follows and verifies the writer's channel and updates the pack. It reads a
+  followed channel at start, every 10 minutes and on request, and updates the pack without a
+  question when the update asks no new grant (watane dist and app), so a new version reaches a
+  follower within about 10 minutes of the confirmed release. blog-based never installs the pack: it
+  answers `waiting` until a pack answers `index` for that writer key. While none does, `refresh`
+  answers the cause in `progress.error`: `no post pack answers for watane:<key>; install it in watane
+  from <address> (installed packs answer for: <keys, or none>)`, so a wrong key is named.
+- `refresh` collects `index` and keeps the entries of that writer key. Entries are merged per (id,
+  version); two entries of one version with different `sha256` are a conflict: that version is not
+  kept and is named in the error, the read goes on. It then collects `text` for the versions of its
+  batch (5.9) not kept yet and keeps, of the answers, the first whose SHA-256 matches the entry; a
+  pack answers only for its own writer key.
 - A pack is a subscriber of blog-based's package: its `deps.json` pins the blog-based release it was
   built against; a follower's blog-based of another publisher binds after the follower picks it in
   watane's consent view (W26).
@@ -360,44 +436,60 @@ versions go into their channel as releases of a **post pack**: a mod of their ow
 
 Realises: F-PUB-1, F-PUB-5, F-FOLLOW-4, F-FOLLOW-8
 
-- Writer side: `site` answers the files of 4.2 under `blog-based/`. The writer's agent, or the
-  writer, writes them into a clone of the repository at the branch GitHub Pages serves and pushes with
-  their own `git` or `gh` (watane W30). blog-based never runs git and holds no token.
-- Follower side: `refresh` GETs the index, then up to 8 texts not kept yet, from
-  `raw.githubusercontent.com` (4.2), the one host of the mod's network grant. A status other than 200,
-  a body above 4 MiB or a reader rule that fails ends the read with the cause (`<writer>: <status or
-  rule>`). A writer's Pages host (`<owner>.github.io` or their own domain) is never reached: watane
+- Writer side: `site` answers the files of 4.2 under `blog-based/`, and as `steps`: write them into
+  a clone of `<owner>/<repo>` at branch `<branch>`, with `blog-based/` at the branch's root whatever
+  folder GitHub Pages serves, commit, and push with your own `git` or `gh` (watane W30); the
+  repository must be public. The writer's agent, or the writer, does it. blog-based never runs git
+  and holds no token.
+- Follower side: `refresh` GETs the index, then the texts of its batch (5.9) not kept yet, from
+  `raw.githubusercontent.com` (4.2), the one host of the mod's network grant. A status other than 200
+  for the index, an index above 4 MiB or a reader rule of the index that fails ends the read with the
+  cause (`<writer>: <status or rule>`); a 404 for the index reads `<writer>: no blog-based/index.json
+  on branch <branch> (is the repository public and pushed?)`. A text that fails is skipped and named,
+  as in 4.2. A writer's Pages host (`<owner>.github.io` or their own domain) is never reached: watane
   grants hosts only from `mod.toml`, per release, by exact name (W2; host 6.8), so a host per writer
   cannot be granted; the raw host reads the same branch.
-- `raw.githubusercontent.com` caches for some minutes: a new version reaches followers within
-  minutes of the push (FUNCTIONAL, Quality).
+- `raw.githubusercontent.com` caches for some minutes: a new version reaches a follower who asks
+  within minutes of the push (FUNCTIONAL, Quality).
 
 ### 5.9 Following
 
 Realises: F-FOLLOW-*
 
 - `follow` parses the address (4.2), refuses one of no form (F-FOLLOW-2), appends the writer id to
-  `writers` once, and answers the writer; it reads nothing from the network.
-- `refresh` reads the backend's index. For each published version that is not kept, it reads the
-  text, checks its SHA-256 against the index, and keeps it with its hash; at most 8 texts in one call,
-  so the call stays within watane's 10 s time limit; `remaining` says how many are left. The page
-  and the agent call it until `remaining` is 0.
+  `writers` once, and answers the writer; it reads nothing from the network. Until the first read,
+  the writer's `name` is its address.
+- `refresh` reads the backend's index. For each published version that is not kept, in the index's
+  order, it reads the text, checks its SHA-256 against the index, and keeps it with its hash. One
+  call keeps a batch: at most 8 texts, so the call stays within watane's 10 s time limit, and at
+  most 12 MiB written in all (the index when it changed, the texts, their hashes and `writer/<k>`),
+  so it stays under watane's 16 MiB `call_write_bytes` (host 6.2) with a margin; the first text is
+  always kept, since one text and the index are at most 8 MiB. Four texts of 4 MiB thus take at
+  least two calls. A text that does not match its index is skipped and named in `error`, and the
+  batch goes on with the next version (4.2). `remaining` counts the versions not kept and not
+  tried in this call. The page and the agent call `refresh` while `remaining` > 0, `kept` > 0 and
+  `error` is none; so a bad text stops the loop with its cause instead of repeating it.
 - A kept version is never rewritten. When an index's `sha256` for a kept version differs from the
-  kept hash, the version is added to `changed` and its kept text stays (F-FOLLOW-7).
+  kept hash, the version is added to `changed` and its kept text stays (F-FOLLOW-7). A text changed
+  on the backend while its index still gives the kept hash is not seen (6, Not protected).
 - A read that fails records the cause in `error` and changes nothing else (F-FOLLOW-8); a read that
-  succeeds clears it. `writers` lists each writer's kept posts from `writer/<k>` (F-FOLLOW-5).
-- `read` answers a kept version with its title (5.2) and `changed`; there is no call that writes a
-  followed post (F-FOLLOW-9).
+  succeeds with nothing skipped clears it. `writers` lists each writer's kept posts from
+  `writer/<k>` (F-FOLLOW-5), each with the index title of its latest kept version.
+- `read` answers a kept version with the title its index gave and `changed`; there is no call that
+  writes a followed post (F-FOLLOW-9).
 
 ### 5.10 The page: publishing and following
 
 Realises: F-PUB-6, F-FOLLOW-3, F-FOLLOW-5, F-FOLLOW-6, F-FOLLOW-7, F-FOLLOW-8
 
-The page shows the chosen backend and the address, a Publish action on a version, and the files of
-`site` with what to do with them. A Following view takes an address, lists the writers with their
-posts, reads a followed version read-only, shows `waiting`, `error` and `changed` in words, and calls
-`refresh` until `remaining` is 0 when the follower asks for new posts. Every followed text and name
-is set as text, never as HTML.
+The page shows the chosen backend and the address (`publish.current`), and a Publish action on a
+version. For the files of `site` it shows the `steps` in order: for a channel, one instruction to
+give the writer's coding agent (the steps with the files), since a channel needs watane-dev; for
+GitHub, the same instruction, and each file with a copy button for a writer who pushes by hand. A
+Following view takes an address, lists the writers with their posts, reads a followed version
+read-only, shows `waiting`, `error` and `changed` in words, and, when the follower asks for new
+posts, calls `refresh` while `remaining` > 0, `kept` > 0 and `error` is none (5.9). Every followed
+text, name and title is set as text, never as HTML.
 
 ## 6. Security
 
@@ -406,7 +498,8 @@ Realises: – (V7; the person's machine holds the posts)
 - Assets: the posts and their versions, in the mod's private state; the versions kept from followed
   writers; the writer's unpublished versions, which never leave the machine through blog-based.
 - Callers: the page, the person's agent through the host's MCP tools, and post packs, which only
-  answer blog-based's collect: no other mod is granted a call into blog-based.
+  answer blog-based's collect. blog-based asks no other mod to call it; a mod that the participant
+  grants a call into it is a caller like the page (Not protected, below).
 - The page shows post text as text, so a post cannot run script in the page; this holds for followed
   posts and names too.
 - This document names no security boundary yet (`factory/config.toml` `boundaries` is empty).
@@ -421,26 +514,41 @@ Grants, each approved by the participant in watane (watane section 3):
 | post pack | `subscribe mods:blog-based/published from blog-based` | answering followers' collects (5.7); the pack has no storage and no network |
 
 No grant writes to a backend: a channel release is signed by watane's `dist` after the writer's
-confirmation (W13), and a GitHub push uses the writer's own git login (W30). No new watane grant kind
-and no watane change is needed.
+confirmation (W13), and a GitHub push uses the writer's own git login (W30). The channel's steps
+(5.7) publish with `--no-source`: `publish --push` then pushes only the channel's site folder, whose
+packages hold the published versions and nothing else; without it, it would also push the pack's
+source, the same published texts, to a repository `<owner>/blog-based-posts` (dev 10.4.1). No new
+watane grant kind and no watane change is needed.
 
 Not protected:
 - any caller that can call the mod can write a new version of any post, publish any version and
   choose the backend (the page and the person's agent are the person's own). Nothing is ever
   overwritten or deleted, so an unwanted version leaves every earlier one readable; an unwanted
-  publish only reaches a backend when the writer's own tools push the files.
+  publish only reaches a backend when the writer's own tools push the files. Two such callers are
+  named: followed text can carry prompt injection that drives the person's agent to publish and push
+  unpublished versions, and another mod granted `call mods:blog-based/publish` can do the same.
 - the network grant reaches every path of `raw.githubusercontent.com`, so blog-based can read any
   public repository there, and a changed build of it could send data out in request paths. This
   build builds URLs only from a followed address and ids and versions that passed 4.2's rules.
 - a GitHub writer's published versions are not signed: whoever can push to the repository, or
   GitHub itself, can change or remove them. A follower keeps the first text and is told of a change
   (F-FOLLOW-7); a follower who first reads after the change sees only the changed text.
+- a GitHub text edited on the backend without its index (for example in GitHub's web view) is not
+  seen as changed: a follower who kept the version keeps the first text and is told of a change only
+  if the index later gives another SHA-256 (F-FOLLOW-7); a follower who has not kept it is told that
+  it does not match its index (4.2).
 - a post pack's writer key is its own claim: a pack from any channel can answer as any writer, and
   blog-based cannot see which pack answered a collect (W34). The watane app shows the pack's real
-  publisher at install; blog-based keeps the first text per version, so a second pack that claims a
-  kept version only marks it changed.
+  publisher at install. So a pack can block or spoof every channel writer, for all channel writers:
+  duplicate keys with conflicting entries, a spinning or oversized answer that fails `refresh` for
+  all channel writers, or answering first for a version not yet kept: a first answer is kept. A
+  second pack that claims a kept version only marks it changed.
 - a post pack, or a GitHub repository, can answer much or slowly; the read then fails within the
   fuel and time limits and keeps what was kept.
+- a followed writer, or a pack claiming one, can fill the follower's 256 MiB `quota_bytes` (host
+  6.2) with about 64 versions of 4 MiB. After that, the follower's own `posts.write` fails, and there
+  is no unfollow (FUNCTIONAL Later). This needs a writer the follower chose to follow; its fix
+  (unfollow, a per-writer cap) is Later work.
 - a follower's reads tell GitHub which writers the follower follows, and when.
 
 ## 7. Decisions
@@ -459,7 +567,9 @@ Realises: – (sections 3 to 5)
 | GitHub writers are read from `raw.githubusercontent.com`, not from their Pages host | watane grants hosts only from `mod.toml`, per release, by exact name (W2; host 6.8), so a host per writer cannot be granted; the raw URL is watane's own default base (W30) | medium: a writer on another host needs a host granted at run time, a watane change |
 | The index carries each version's SHA-256 | a follower can tell a changed version without reading it again, and checks each text it reads | high: part of the format |
 | Texts are `.txt` files | GitHub Pages renders `.md` files even without front matter | high: part of the format |
-| A refresh keeps at most 8 texts per call | a call has 10 s for its HTTP too (watane host 6.2) | low |
+| A refresh keeps at most 8 texts and 12 MiB of writes per call, at least one text | a call has 10 s for its HTTP too, and writes at most 16 MiB (`call_write_bytes`, watane host 6.2) | low |
+| A post pack carries its texts as Rust string data in `logic/src/site.rs`, at most 32 MiB, published with `--no-source` | watane-dev builds only `wit/**`, `logic/Cargo.toml` and `logic/src/**/*.rs` (dev 6.3); the pack's memory and `logic.wasm` are at most 64 MiB (host 6.2, pkg 4.9) | medium: a data file in packages would be a watane change (dev 6.3, pkg 6.1) |
+| Followed names and titles use watane's text rules (dist 4.1) | the follower's page shows text another person wrote; one rule with watane's own | low |
 | blog-based never installs a post pack; the follower does, in watane | an install from a mod needs the `Manage` grant, far more authority than reading posts | low: a request through `watane:host/manage` later |
 | No unfollow yet | not needed to read; kept versions are what derived work cites (V4) | low |
 
