@@ -214,17 +214,23 @@ mod tests {
     }
 
     #[test]
-    fn ac9_a_middle_over_the_cap_is_still_correct() {
-        let old: Vec<String> = (0..1001).map(|i| format!("o{i}")).collect();
-        let new: Vec<String> = (0..1001).map(|i| format!("n{i}")).collect();
+    fn ac9_a_middle_over_the_cap_is_not_compared() {
+        let mk = |p: &str, n: usize| -> Vec<String> {
+            (0..n).map(|i| if i == n / 2 { "common".to_string() } else { format!("{p}{i}") }).collect()
+        };
+        let (small_o, small_n) = (mk("o", 5), mk("n", 5));
         let (o, n): (Vec<&str>, Vec<&str>) =
-            (old.iter().map(String::as_str).collect(), new.iter().map(String::as_str).collect());
+            (small_o.iter().map(String::as_str).collect(), small_n.iter().map(String::as_str).collect());
+        assert!(diff_lines(&o, &n).contains(&(Same, "common")));
+        let (big_o, big_n) = (mk("o", 1001), mk("n", 1001));
+        let (o, n): (Vec<&str>, Vec<&str>) =
+            (big_o.iter().map(String::as_str).collect(), big_n.iter().map(String::as_str).collect());
         let out = diff_lines(&o, &n);
-        assert_eq!(out.len(), 2002);
         assert!(out[..1001].iter().all(|(c, _)| *c == Removed));
         assert!(out[1001..].iter().all(|(c, _)| *c == Added));
-        let kept: Vec<&str> = out.iter().filter(|(c, _)| *c != Added).map(|(_, t)| *t).collect();
-        assert_eq!(kept, o);
+        let old: Vec<&str> = out.iter().filter(|(c, _)| *c != Added).map(|(_, t)| *t).collect();
+        let new: Vec<&str> = out.iter().filter(|(c, _)| *c != Removed).map(|(_, t)| *t).collect();
+        assert_eq!((old, new), (o, n));
     }
 
     #[test]
