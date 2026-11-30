@@ -63,11 +63,16 @@ jobs:
         run: |
           python3 tests/delivery/serve.py tests/delivery/recorded 8765 &
           sleep 1
-          for shell in sh bash; do RECORDED=1 tests/delivery/run.sh http://127.0.0.1:8765 "$shell"; done
+          for shell in sh bash; do
+            RECORDED=1 tests/delivery/run.sh http://127.0.0.1:8765 "$shell"
+            tests/delivery/regress_S222_step2_refuses.sh "$shell"
+          done
+          tests/delivery/adv_S222_symlink_in_clone.sh
       - name: delivery steps on Alpine (busybox, sha256sum and no shasum)
         run: |
           docker run --rm -v "$PWD:/w" -w /w alpine:3.20 sh -c '
             apk add -q git curl python3 >/dev/null &&
             { python3 tests/delivery/serve.py tests/delivery/recorded 8765 & } && sleep 1 &&
             ! command -v shasum &&
-            RECORDED=1 tests/delivery/run.sh http://127.0.0.1:8765 sh'
+            RECORDED=1 tests/delivery/run.sh http://127.0.0.1:8765 sh &&
+            tests/delivery/regress_S222_step2_refuses.sh sh && tests/delivery/adv_S222_symlink_in_clone.sh'
