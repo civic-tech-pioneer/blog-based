@@ -17,7 +17,7 @@ agent describe what the product allows or enables.
 | post id | The name blog-based gives a post when it is first saved; it never changes. |
 | version | The text of a post as saved once, numbered from 1 in the order of saving. |
 | latest version | The version of a post with the highest number. |
-| title | The first line of a version's text that holds words, without its heading marks. |
+| title | The first line of a version's text that is not empty once its leading `#` marks and surrounding white space are removed, without those. |
 | difference | The lines of two versions of one post, in order, each marked added, removed or unchanged. |
 
 ## Requirements
@@ -32,8 +32,8 @@ agent describe what the product allows or enables.
   answers with the latest version.
 - **F-WRITE-4** If the text to save is empty or only white space, blog-based refuses it and says
   that a post needs text.
-- **F-WRITE-5** blog-based shows each version with its title, and with `Untitled` when no line holds
-  words.
+- **F-WRITE-5** blog-based shows each version with its title, and with `Untitled` when it has no
+  title line.
 - **F-WRITE-6** A post id and a version number never change and are never given to another post or
   version. (V4)
 

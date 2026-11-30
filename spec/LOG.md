@@ -6,7 +6,7 @@ cited as a rule.
 ## 2026-11-30: adopted by spec-adopt
 
 The documents were drafted from the post `posts/blog-based-development.md` (draft 2, 2026-11-19) in
-slice S213; the post stays the source of the vision.
+slice S213 (civic-tech-pioneer/blog-based#3); the post stays the source of the vision.
 
 - V1 to V7, VB1, VB2 added (from the post; the short names and the Success lines are proposals in
   the S213 pull request)
