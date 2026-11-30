@@ -4,8 +4,11 @@ How blog-based realises `FUNCTIONAL.md` as a watane mod: a logic part in WebAsse
 the host's state and agent tools. Sections cite requirement ids in their `Realises:` lines; code
 cites these sections as `TECHNICAL <n>`.
 
-Publishing and following (3.2, 4.1, 4.2, 5.5 to 5.10, and their rows in 6 and 7) are designed and
-not built yet; the build slice that builds them follows this design. Watane's rules cited here are
+S222 built publishing to GitHub Pages and following GitHub writers (3.2, 4.1, 4.2, 5.5, 5.6, 5.8
+to 5.11). The own channel backend (5.7: post packs and the `published` collect) is designed and not
+built yet: until it is, `site` and `archive` refuse a channel backend with `publishing to a watane
+channel comes in a later version of blog-based`, and `refresh` of a channel writer answers
+`following a watane channel comes in a later version of blog-based` in `progress.error`. Watane's rules cited here are
 watane's `spec/TECHNICAL.md` (W2, W13, W26, W30, W34, the grants of section 3 and the network grant
 of host 6.8), watane's `dist/TECHNICAL.md` 4.1 to 4.3, `host/TECHNICAL.md` 6.2 (limits),
 `dev/TECHNICAL.md` 6.3 (the build copy) and 10.4.1 (`publish --push`), and `pkg/TECHNICAL.md` 6.1
@@ -88,17 +91,22 @@ Realises: F-PUB-*, F-FOLLOW-*, F-AGENT-4
 
 The package version becomes `0.2.0`. The mod adds two exports, `publish` and `following`, and two
 imports: its own interface `published` (a collect, watane W34: no grant) and
-`wasi:http/outgoing-handler@0.2.x` with `mod.toml` `[http] hosts = ["raw.githubusercontent.com"]`
-(the grant `http raw.githubusercontent.com`). The world:
+`watane:host/https-stream@0.1.0` with `mod.toml` `[http] hosts = ["raw.githubusercontent.com"]`
+(the grant `http raw.githubusercontent.com`), with `streams` and `host-info` (no grant), and it
+exports `watane:host/stream-sink@0.1.0`, through which the host delivers each answer (5.8). The
+world:
 
 ```wit
 world blog-based {
   import watane:host/state@0.1.0;
-  import wasi:http/outgoing-handler@0.2.x;   // version and WIT source: S220's spike (below)
+  import watane:host/https-stream@0.1.0;   // S222's spike (below); host 19.4
+  import watane:host/streams@0.1.0;
+  import watane:host/host-info@0.1.0;
   import published;
   export posts;
   export publish;
   export following;
+  export watane:host/stream-sink@0.1.0;
 }
 
 /// What the writer publishes, and where.
@@ -148,8 +156,7 @@ interface following {
 
   follow: func(address: string) -> result<writer, string>;
   writers: func() -> list<writer>;
-  /// Reads the writer's backend and keeps a batch of new versions (5.9); call again while
-  /// `remaining` > 0, `kept` > 0 and `error` is none.
+  /// Starts reading the writer's backend; the read goes on after the call answers (5.9).
   refresh: func(writer: string) -> result<progress, string>;
   read: func(writer: string, id: string, version: option<u32>) -> result<followed, string>;
 }
@@ -169,10 +176,15 @@ interface published {
 }
 ```
 
-Where the `wasi:http` WIT comes from is S220's wasi:http spike: watane-dev writes only
-`wit/deps/watane-host/host.wit`, and AGENTS.md marks `wit/deps/` as watane-dev's, while pkg 4.1 packs
-`wit/deps/<name>/*.wit` as checked in. The spike also settles whether a pack's `add --release R`
-copies it; a pack imports no `wasi:http` itself.
+S222's spike: watane 0.1.1's host links no `wasi:http` (its linker adds only
+`wasmtime_wasi::p2`, host 6.4), although pkg accepts the import, so a mod that imports
+`wasi:http/outgoing-handler` fails to instantiate. Its `watane:host/https-stream` (host 19.4) reaches
+the same hosts under the same grant, from `[http] hosts` (pkg 4.5), with no account; its WIT is in
+`wit/deps/watane-host/host.wit`, which watane-dev writes, so no WASI WIT is checked in. An answer
+comes as a stream: the first item is `{"status":<n>,"headers":{...}}`, then the body in items of
+64 KiB, each delivered to `stream-sink.items` in a later top-level call of the host, then
+`stream-sink.ended`. So `refresh` starts the read and answers at once, and the read goes on in those
+calls (5.9). A pack imports no network interface.
 
 Refusals, as the `err` string: `a backend is needed` (F-PUB-7), `no post <id>`,
 `post <id> has no version <n>`, `nothing is published yet`, `a name needs 1 to 56 characters`,
@@ -180,7 +192,8 @@ Refusals, as the `err` string: `a backend is needed` (F-PUB-7), `no post <id>`,
 rules: <rule>`, `<id> version <n> is above 4 MiB, which readers refuse`, `the index would be above
 4 MiB or hold more than 10 000 posts, which readers refuse`, `the published files would be above
 <C> bytes` (5.11),
-`not a channel link: <why>`, `not a GitHub repository: <why>`, `blog-based follows watane:<key>@<base>#blog-based-posts, github:<owner>/<repo>[@<branch>] or https://github.com/<owner>/<repo>`
+`not a channel link: <why>`, `not a GitHub repository: <why>`, `publishing to a watane channel
+comes in a later version of blog-based` (until 5.7 is built), `blog-based follows watane:<key>@<base>#blog-based-posts, github:<owner>/<repo>[@<branch>] or https://github.com/<owner>/<repo>`
 (F-FOLLOW-2), `not following <writer>`, `<writer> has no post <id>`,
 `<writer>'s post <id> has no version <n>`. A backend that cannot be read is not a refusal:
 `refresh` answers `ok` with the cause in `progress.error` and keeps it in `writer.error`, so the
@@ -231,6 +244,9 @@ Realises: F-PUB-1, F-PUB-2, F-FOLLOW-4, F-FOLLOW-7, F-KEEP-1
 | `writer/<k>/<id>/<n>` | the UTF-8 text of version n of the writer's post, as first kept; never rewritten |
 | `writer/<k>/<id>/<n>/sha256` | the lowercase hex SHA-256 of that text |
 | `writer/<k>/<id>/<n>/title` | the title the index gave that version when its text was first kept; never rewritten |
+| `read/<k>` | a read of writer k in progress (5.9): the host start it began in (`host-info.generation`), the index stream, the versions still to read, the text streams in flight and the versions skipped so far; deleted when the read ends |
+| `stream/<s>` | what stream s reads (the index or one version of writer k), its status and the number of body chunks; deleted with its chunks when the stream ends |
+| `stream/<s>/<i>` | the i-th body chunk of stream s, as delivered; the chunks of one stream hold at most 4 MiB |
 
 ### 4.2 The published format and addresses
 
@@ -261,6 +277,9 @@ blog-based/
   pure Rust, unit-tested against the FIPS 180-4 examples.
 - The text files end in `.txt` so that GitHub Pages serves them as they are: they have no front
   matter, so Jekyll copies them unchanged, while it renders `.md` files even without front matter.
+- GitHub Pages renders a `.txt` file that starts with front matter (`---` on its first line); a
+  follower reads `raw.githubusercontent.com`, which serves the committed bytes, so followers get every
+  text byte for byte; only the Pages view of such a text differs (6, Not protected; #17 P4.5).
 - A reader ignores files it does not know. The GitHub `site` also writes `blog-based/.gitattributes`
   (`* -text -ident -filter -working-tree-encoding`), so that git never changes a text's bytes (5.8).
   Nothing is written outside `blog-based/`.
@@ -344,24 +363,21 @@ the editor holds unsaved edits, it keeps them and says that a newer version exis
 
 Realises: F-PUB-1, F-FOLLOW-1
 
-A backend is a Rust trait inside the logic, with one implementation per backend; everything else
-(state, the format of 4.2, the reader rules, keeping) is shared and does not know which backend
-it serves:
+The backend is the one thing that differs between a GitHub writer and a channel writer; the format
+of 4.2, the reader rules, keeping and `changed` are shared and do not know which backend they serve:
 
-```rust
-trait Backend {
-    /// The files that put the writer's published versions on this backend (writer side).
-    fn site(&self, published: &Published) -> Vec<File>;
-    /// The published index of one writer, after 4.2's reader rules (follower side).
-    fn index(&self, writer: &WriterId) -> Result<Index, String>;
-    /// The text of one published version, checked against its index's sha256.
-    fn text(&self, writer: &WriterId, id: &str, version: u32) -> Result<String, String>;
-}
-```
+- Writer side (`publish.rs`): the stored backend (`publish/settings`) chooses the files and the
+  steps of `site` and `archive`; the index and the texts come from one shared function (`collect`).
+- Follower side (`follow.rs`): the writer id names the backend; only the way the bytes of the
+  index and the texts arrive differs. GitHub's arrive as streams (5.8); a channel's will arrive as
+  collect answers (5.7). Both end in the same two functions: `index_ended` (the reader rules, the
+  changed versions, the versions to read) and `keep` (a version kept once, never rewritten).
 
-A new backend is a new implementation, a new `backend` case and a new address form; a backend never
-writes anywhere itself (F-PUB-5). The writer id says which backend a followed writer uses: a follower
-finds it from the address alone.
+A new backend is a new `backend` case, a new address form, its files in `publish.rs` and its way of
+fetching in `follow.rs`; a backend never writes anywhere itself (F-PUB-5). The writer id says which
+backend a followed writer uses: a follower finds it from the address alone. A Rust trait over the
+fetching waits for the second backend: GitHub's fetch is asynchronous (streams) and a channel's is a
+collect within one call, so one trait would fit only one of them today (S222's spike).
 
 ### 5.6 Publishing
 
@@ -429,7 +445,7 @@ SHA-256 and the commands filled in; the agent chooses the folder:
    `watane-dev publish --push --no-source --json`; the writer confirms the release in the watane
    app. `R` is the ReleaseRef of the blog-based release that first defines `published@0.2.0`: a mod
    cannot read its own release, so it is a constant of the logic, set when that release is
-   published (S220). `--no-source` pushes no source repository: the pack's only source is the
+   published (the channel slice). `--no-source` pushes no source repository: the pack's only source is the
    published texts, which its package already holds.
 3. The publish result gives the writer key, in `release` (`<key>/blog-based-posts@1.0.0`), and the
    base: from `link` when it is not null, else from `push.site.raw`, so that a web host other than
@@ -487,16 +503,16 @@ Realises: F-PUB-1, F-PUB-5, F-FOLLOW-4, F-FOLLOW-8
   folder GitHub Pages serves, commit, and push with your own `git` or `gh` (watane W30); the
   repository must be public. The writer's agent, or the writer, does it. blog-based never runs git
   and holds no token. The `.gitattributes` keeps `core.autocrlf`, `ident`, filters and encodings
-  from changing a text on commit. After the commit, the steps compare each committed blob with
-  `SHA256SUMS`, which catches every other cause (`.git/info/attributes`, `core.attributesFile`):
-  ```sh
-  mkdir "$t/c" && cut -c67- "$t/blog-based/SHA256SUMS" | while read -r p; do mkdir -p "$t/c/${p%/*}" \
-    && git cat-file -p "HEAD:$p" > "$t/c/$p" || exit 1; done && (cd "$t/c" && $sum -c --quiet ../blog-based/SHA256SUMS)
-  ```
-- Follower side: `refresh` GETs the index, then the texts of its batch (5.9) not kept yet, from
-  `raw.githubusercontent.com` (4.2), the one host of the mod's network grant. A status other than 200
-  for the index, an index above 4 MiB or a reader rule of the index that fails ends the read with the
-  cause (`<writer>: <status or rule>`); a 404 for the index reads `<writer>: no blog-based/index.json
+  from changing a text on commit. After the commit, step 4 compares each committed blob
+  with `SHA256SUMS` (5.11) before the push, which catches every other cause
+  (`.git/info/attributes`, `core.attributesFile`).
+- Follower side: `refresh` GETs the index, then the texts not kept yet (5.9), from
+  `raw.githubusercontent.com` (4.2), the one host of the mod's network grant, each by
+  `https-stream.start` with `{"url": <url>, "method": "GET"}`; a host outside the grant is refused at
+  the call (`destination`). A status other than 200
+  for the index (`<writer>: status <n>`), a stream that ends other than `closed` (`<writer>: the
+  read failed: <outcome>`), an index above 4 MiB (`<writer>: index.json is above 4 MiB`) or a reader
+  rule of the index that fails ends the read with the cause; a 404 for the index reads `<writer>: no blog-based/index.json
   on branch <branch> (is the repository public and pushed?)`. A text that fails is skipped and named,
   as in 4.2. A writer's Pages host (`<owner>.github.io` or their own domain) is never reached: watane
   grants hosts only from `mod.toml`, per release, by exact name (W2; host 6.8), so a host per writer
@@ -511,17 +527,29 @@ Realises: F-FOLLOW-*
 - `follow` parses the address (4.2), refuses one of no form (F-FOLLOW-2), appends the writer id to
   `writers` once, and answers the writer; it reads nothing from the network. Until the first read,
   the writer's `name` is its address.
-- `refresh` reads the backend's index. For each published version that is not kept, in the index's
-  order, it reads the text, checks its SHA-256 against the index, and keeps it with its hash. One
-  call keeps a batch: at most 8 texts, so the call stays within watane's 10 s time limit, and at
-  most 14 MiB written in all, counted: the index when it changed (at most 4 MiB), `writer/<k>` (at
-  most 5 MiB: its posts and titles come from the index, and `changed` and the bounded `error` add at
-  most 1 MiB), and the texts with their hashes and titles; so it stays under watane's 16 MiB
-  `call_write_bytes` (host 6.2) with a margin. The first text is always kept, since one text, the
-  index and `writer/<k>` are at most 13 MiB. Four texts of 4 MiB thus take at least two calls. A text that does not match its index is skipped and named in `error`, and the
-  batch goes on with the next version (4.2). `remaining` counts the versions not kept and not
-  tried in this call. The page and the agent call `refresh` while `remaining` > 0, `kept` > 0 and
-  `error` is none; so a bad text stops the loop with its cause instead of repeating it.
+- `refresh` starts a GET of the index and answers at once: `kept` 0, `remaining` the versions of the
+  last kept index that are not kept yet, `error` none (or why the read could not start). The read
+  goes on in the host's calls of `stream-sink` (5.8): `items` keeps the status and the body chunks of
+  a stream in `stream/<s>`, up to 4 MiB, and cancels a stream that sends more; `ended` handles a
+  finished stream. When the index's stream ends, the index passes 4.2's reader rules, the changed
+  versions are marked, the index is kept, and every published version not kept, in the index's
+  order, is queued; at most 4 texts are read at once (the host allows 32 open streams per mod), and
+  each text's `ended` keeps it when its SHA-256 is the index's, then starts the next. A text that
+  does not match is skipped and named, and the read goes on (4.2). When nothing is queued or in
+  flight, the read ends: `error` names the skipped versions (at most 10, the rest counted), or is
+  none.
+- Each call stays within watane's limits (host 6.2) by construction: an `items` call writes at
+  most one batch of the host (1 MiB); the index's `ended` writes the index (at most 4 MiB) and
+  `writer/<k>` (at most 5 MiB); a text's `ended` writes one text (at most 4 MiB) with its hash and
+  title and `writer/<k>`. No call holds more than one index or one text.
+- A `refresh` while a read of that writer is in flight starts nothing. A read begun under an
+  earlier start of the host (`host-info.generation` differs) lost its streams, so `refresh` starts
+  it again.
+- The page calls `refresh` once and re-reads the writers on each `changed` message, which the host
+  sends after each `stream-sink` call that wrote; an agent calls `writers` until the posts and
+  `error` settle. `posts.write` and every other call reach the logic through the page's `/call` or
+  MCP, whose bodies are at most 1 MiB (host 4), so a writer saves texts below 1 MiB; readers still
+  accept texts up to 4 MiB (4.2).
 - A kept version is never rewritten. When an index's `sha256` for a kept version differs from the
   kept hash, the version is added to `changed` and its kept text stays (F-FOLLOW-7). A text changed
   on the backend while its index still gives the kept hash is not seen (6, Not protected).
@@ -543,7 +571,7 @@ files. A Download action saves `archive`, decoded, as `blog-based-site.tar`, the
 then start from that file. No file content is offered to copy: a clipboard can change line ends. A
 Following view takes an address, lists the writers with their posts, reads a followed version
 read-only, shows `waiting`, `error` and `changed` in words, and, when the follower asks for new
-posts, calls `refresh` while `remaining` > 0, `kept` > 0 and `error` is none (5.9). Every followed
+posts, calls `refresh` and shows the writers again on each `changed` message (5.9). Every followed
 text, name and title is set as text, never as HTML.
 
 ### 5.11 Delivering the files
@@ -562,40 +590,46 @@ change line ends. Any of these would make a follower skip the version for good (
   the base64 alphabet contain no character that JSON escapes, so the archive can be cut out of any
   JSON answer by its prefix alone.
 - `site` answers the number of files, the SHA-256 and the byte size of the decoded archive, and the
-  steps. The steps fetch and write the files by commands, in this shape (S220 fixes the endpoint, by
-  a spike on both the preview and the installed app: the host's MCP endpoint with the agent's own
-  token, or the page's `/call`):
-  ```sh
-  { command -v shasum >/dev/null && sum="shasum -a 256" || sum=sha256sum; } &&
-  curl -s <endpoint and the call of publish.archive> \
-    | grep -o 'blog-based-archive:[A-Za-z0-9+/=]*' | cut -d: -f2 | base64 -d > blog-based-site.tar &&
-  echo "<archive-sha256>  blog-based-site.tar" | $sum -c --quiet &&
-  test -z "$(tar -tvf blog-based-site.tar | grep -v '^-')" &&
-  test -z "$(tar -tf blog-based-site.tar | grep -vxE '<the backend's expected paths>')" &&
-  t=$(mktemp -d) && tar -xf blog-based-site.tar -C "$t" &&
-  (cd "$t" && $sum -c --quiet blog-based/SHA256SUMS && test "$(cut -c67- blog-based/SHA256SUMS | sort)" \
-    = "$(find . -type f ! -path ./blog-based/SHA256SUMS | cut -c3- | sort)" \
-    && cut -c67- blog-based/SHA256SUMS | tar -cf - -T -) | tar -xf - -C <absolute folder>
-  ```
-  The commands are joined with `&&`, so a failed check stops them; the archive is listed first and
-  refused unless it holds only regular files under the backend's expected paths, then extracted into
-  a fresh temporary folder, and only the files `SHA256SUMS` lists, exactly the extracted ones, move
-  into place after both checks pass. A failed check names the file that does not match; the writer
-  runs the steps again (a `publish` between `site` and `archive` also fails the first check).
-  `sha256sum` stands in where `shasum` is missing (minimal Fedora, RHEL, Alpine); S220's CI runs
-  the steps on macOS and Linux.
-- The writer who pushes by hand starts from the page's Download (5.10) with the same two checks.
-- C, the cap on what `site` delivers, is one byte size of `archive`'s answer, for both backends; a
-  channel's `site.rs` grows by escaping (up to 5 times for control characters, 1 to 3 times for
-  prose), and the archive's base64 by a third. S220 sets C as a constant of the logic by measuring
-  `archive` under host 6.2's memory, fuel and time limits, at the largest answer that holds with a
-  margin; it is likely 8 to 16 MiB. `publish` and `site` refuse above it (5.6).
-- Red tests for S220: `regress_S219_site_rs_ascii` (unit test of the channel `site`: every byte of
-  the generated `site.rs` is ASCII for a text with `é`, U+0301 and U+202E, and it reads back as the
-  same bytes), and `regress_S219_archive_roundtrip` (acceptance: a `site` of 200 KB of texts, written
-  by its steps on the preview, gives files whose SHA-256 each match `SHA256SUMS` and the index, and
-  the GitHub `.gitattributes` keeps a CRLF text unchanged through a commit with
-  `core.autocrlf=true`, and a text through a commit with `*.txt ident` in the root `.gitattributes`).
+  steps (`publish::steps`). Step 1 is prose: set `PAGE` to the mod's page origin (the preview's
+  `result.pages[0].url` without its `/`, or the page's address in the app) and `DIR` to the clone.
+  Each later step is one line of prose, then one command to run as it is: 2, fetch, check and write
+  the files; 3, `git add blog-based` and commit unless nothing changed; 4, compare the commit (5.8);
+  5, push with the writer's own login.
+- The endpoint (S222's spike) is the page's `/call`, with `Origin: $PAGE`, the way AGENTS.md tells a
+  maker's agent to call a mod: it needs no token, so none is on a command line (S219 P3.3), and it
+  answers one JSON value, of which `grep -o ... | head -n 1` takes the one match. The MCP endpoint
+  needs an `initialize` session and the agent's token first, and agents cut its tool results; it is
+  not used. A `/call` request body is at most 1 MiB (host 4); its answer is not bounded by that.
+- Steps 2 and 4 are POSIX `sh` scripts run as `sh -c '<script>' sh "$PAGE" "$DIR"`, so the agent's
+  shell (zsh on macOS) never splits or expands them (S219 P4.1); they hold no single quote, and each
+  is self-contained: it defines its own `sum` (`shasum -a 256`, or `sha256sum` where shasum is
+  missing: minimal Fedora, RHEL, Alpine) and `b64d` (`base64 -d`, or `-D` on macOS before 13,
+  P4.6), and works in its own `mktemp -d` folder that a trap removes, so nothing is left in the clone
+  (P4.2, P4.4). Step 2: `set -eu`; fetch `publish.archive` with `curl -sf`; decode; check the
+  archive's SHA-256 against `site`'s; list it (`tar -tvf`) and refuse an empty listing, any member
+  that is not a regular file and any path other than `blog-based/` `.gitattributes`, `index.json`,
+  `SHA256SUMS` or `posts/p<n>/<n>.txt`; extract into the temporary folder; check every file against
+  `SHA256SUMS` and that `SHA256SUMS` lists exactly the extracted files; only then copy the listed
+  files and `SHA256SUMS` into `$DIR/blog-based`. No check ends in a pipe into `tar`, and each writes
+  its output to stderr (P4.3). Step 4 runs before the push (P4.2): it reads every file that the
+  committed `SHA256SUMS` lists back from the commit with `git cat-file`, checks them, and checks that
+  the committed `SHA256SUMS` is the one written. A failed check says what does not match and stops;
+  the writer runs the steps again (a `publish` between `site` and `archive` fails the first check).
+- The writer who pushes by hand starts from the page's Download (5.10) with the same checks.
+- C, the cap on what `site` delivers, is one byte size of `archive`'s answer, for both backends:
+  12 MiB (12 582 912 bytes), `publish::ARCHIVE_CAP`. Measured by S222 on the preview: 9 published
+  versions of 1 MiB give an answer of 12.3 MB in 0.32 s, within host 6.2's 64 MiB of memory (the
+  call holds the texts, the archive and its base64, about 3.5 times the archive) and its fuel and
+  time; the tenth `publish` is refused. A channel's `site.rs` grows by escaping (up to 5 times for
+  control characters, 1 to 3 times for prose); the channel slice measures it against the same C.
+  `publish` and `site` refuse above it (5.6).
+- Tests: `regress_S219_archive_roundtrip` (`tests/delivery/run.sh`: about 200 KB of texts with CRLF
+  lines, a text that starts with `---`, combining and direction characters, published on a preview
+  and written by steps 2 to 4 under sh, zsh and bash into a repository with `core.autocrlf=true` and
+  `*.txt ident` in its root `.gitattributes`; every committed file matches `SHA256SUMS`, the CRLF
+  text keeps its CRs, nothing else is left). `.github/workflows/delivery.yml` runs it on macOS
+  against a preview, and on Linux and Alpine (busybox, no shasum) against recorded answers
+  (`tests/delivery/serve.py`). `regress_S219_site_rs_ascii` belongs to the channel slice.
 
 ## 6. Security
 
@@ -608,7 +642,16 @@ Realises: – (V7; the person's machine holds the posts)
   grants a call into it is a caller like the page (Not protected, below).
 - The page shows post text as text, so a post cannot run script in the page; this holds for followed
   posts and names too.
-- This document names no security boundary yet (`factory/config.toml` `boundaries` is empty).
+
+Boundaries (`factory/config.toml` `boundaries` names this section; a slice whose diff touches a file
+named here gets the adversary):
+
+| Id | Boundary | Attacker | Holds it | Files |
+|---|---|---|---|---|
+| B1 | untrusted network content into state: what a GitHub repository (or GitHub) answers becomes kept versions only through 4.2's reader rules, the 4 MiB body cap, the SHA-256 of each text, and keep-first | a followed writer, anyone who can push to her repository, or GitHub | `items` caps a body at 4 MiB and cancels the stream; `index_ended` writes nothing of an index that fails the rules; `keep` writes a version once | `logic/src/follow.rs`, `logic/src/format.rs`, `logic/src/kv.rs` |
+| B2 | followed text, names and titles into the page: shown as text, never as HTML | the same | `textContent` only | `ui/app.js`, `ui/index.html` |
+| B3 | what leaves the machine: `site` and `archive` hold only published versions (F-PUB-3); requests go only to `raw.githubusercontent.com` (the grant), at URLs built from a parsed address and ids and versions that passed 4.2's rules | a caller of the mod, a hostile index (ids and versions in URLs) | `collect` reads versions 1 to `published/<id>`; `raw_url` from a parsed `Repo`; the host refuses other hosts | `logic/src/publish.rs`, `logic/src/format.rs`, `logic/src/follow.rs`, `mod.toml`, `wit/world.wit` |
+| B4 | the steps run on the writer's machine with her rights: they write only `blog-based/` files that pass both checks, and nothing else | a changed archive between `site` and the fetch, or a hostile build's archive | the listing, path and `SHA256SUMS` checks of 5.11 before any write; scripts quoted for any shell | `logic/src/publish.rs`, `logic/src/codec.rs`, `tests/delivery/` |
 
 Grants, each approved by the participant in watane (watane section 3):
 
@@ -658,6 +701,12 @@ Not protected:
   R3.2).
 - a post pack, or a GitHub repository, can answer much or slowly; the read then fails within the
   fuel and time limits and keeps what was kept.
+- GitHub Pages renders a published text that starts with front matter (`---`): people who read it on
+  Pages see it rendered; followers read the raw bytes (4.2, #17 P4.5).
+- a read in flight holds its body chunks in state until its stream ends; a stream the host never
+  ends (a host that stops mid-read) leaves them until the next `refresh` of that writer after a new
+  host start, which starts the read again; the stale chunks of the old streams stay (at most 4
+  texts of 4 MiB per writer).
 - a followed writer, or a pack claiming one, can fill the follower's 256 MiB `quota_bytes` (host
   6.2) with about 64 versions of 4 MiB. After that, the follower's own `posts.write` fails, and there
   is no unfollow (FUNCTIONAL Later). This needs a writer the follower chose to follow; its fix
@@ -675,15 +724,17 @@ Realises: – (sections 3 to 5)
 | The difference is computed in the logic, not the page | the agent gets the same difference as the page (F-AGENT-1) | low |
 | Saving unchanged text makes no version | a version marks a change (V3) | low |
 | No events to other mods yet | nobody subscribes until following exists | low: add a `changes` interface |
-| A backend is a trait in the logic; the published format (4.2) is shared | the human asked for an abstraction over either backend; one format keeps followers' rules one | high: the format is public once a writer publishes |
+| A backend is one case of the stored backend and of the writer id; the published format (4.2), the reader rules and keeping are shared (5.5); a Rust trait over the fetching waits for the second backend | the human asked for an abstraction over either backend; one format keeps followers' rules one | high: the format is public once a writer publishes |
 | The own channel carries posts as releases of a post pack that answers a collect | watane's channel holds only release and listing statements and only `dist` signs (dist 4.1, W13); a collect needs no new grant kind (W34) | high: followers install packs; a watane statement for data would be a watane change |
 | GitHub writers are read from `raw.githubusercontent.com`, not from their Pages host | watane grants hosts only from `mod.toml`, per release, by exact name (W2; host 6.8), so a host per writer cannot be granted; the raw URL is watane's own default base (W30) | medium: a writer on another host needs a host granted at run time, a watane change |
 | The index carries each version's SHA-256 | a follower can tell a changed version without reading it again, and checks each text it reads | high: part of the format |
 | Texts are `.txt` files | GitHub Pages renders `.md` files even without front matter | high: part of the format |
-| A refresh keeps at most 8 texts and 14 MiB of writes per call, the index and `writer/<k>` counted, at least one text | a call has 10 s for its HTTP too, and writes at most 16 MiB (`call_write_bytes`, watane host 6.2) | low |
+| The follower reads GitHub through `watane:host/https-stream`, not `wasi:http` | watane 0.1.1's host links no `wasi:http` (S222's spike); `https-stream` reaches the hosts of the same `[http]` grant (host 19.4) | low: the read is behind `kv::start_get` and `stream-sink`; `wasi:http` would make it synchronous again |
+| `refresh` starts the read and answers at once; the read goes on in `stream-sink` calls, at most 4 texts at a time, each kept in the call that ends its stream | an answer arrives only in later calls (host 19.2); one text per call keeps every call far below 16 MiB of writes (`call_write_bytes`, host 6.2) and its 10 s | low |
+| The steps fetch the archive from the page's `/call`, as `sh -c` scripts | no token on a command line, one JSON answer; any shell of the agent runs them the same (S219 P3.3, P4.1) | low |
 | A post pack carries its texts as ASCII Rust string data (`escape_default`) in `logic/src/site.rs`, published with `--no-source` | watane-dev builds only `wit/**`, `logic/Cargo.toml` and `logic/src/**/*.rs` (dev 6.3); ASCII cannot be renormalised on its way to disk | medium: a data file in packages would be a watane change (dev 6.3, pkg 6.1) |
 | The files reach disk as one base64 ustar archive with `SHA256SUMS`, by commands, never through an agent's context or a clipboard; `site` answers only the steps and the archive's SHA-256 | MCP results are truncated, an agent can rewrite text, a clipboard can change line ends; a mismatched text is skipped by followers for good (review S219 F2.1) | low: the delivery is not part of the published format |
-| One cap C on `archive`'s answer in bytes, for both backends, measured by S220 | `site` runs in 64 MiB of memory and within the fuel and time limits (host 6.2), and escaping grows a channel's texts | low |
+| One cap C on `archive`'s answer in bytes, for both backends: 12 MiB, measured by S222 (5.11) | `site` runs in 64 MiB of memory and within the fuel and time limits (host 6.2), and escaping grows a channel's texts | low |
 | The writer refuses what readers refuse (a text or index above 4 MiB, more than 10 000 posts) | a published version that readers refuse is never seen, and the format is public from the first pack | high: part of the format |
 | `published.index` takes the writer key, and `writers` lists the packs' keys | one refresh then holds one writer's entries, not every installed pack's whole index within one call's memory and fuel | high: the collect is public once packs export it |
 | A kept version keeps the index's title of its first keep | a later index cannot retitle a version whose hash, and so `changed`, stays the same | low |
