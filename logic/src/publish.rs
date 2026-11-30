@@ -261,12 +261,12 @@ echo "the commit holds the files byte for byte" >&2"#
     );
     vec![
         format!(
-            "Set PAGE to this mod's page origin without the trailing / (preview: result.pages[0].url of `watane-dev serve --json`; app: the page's address), and DIR to the absolute path of a clone of https://github.com/{owner}/{name} checked out at branch {branch}. The repository must be public."
+            "Set PAGE to this mod's page origin without the trailing / (preview: result.pages[0].url of `watane-dev serve --json`; app: the page's address), and DIR to the absolute path of a clone of https://github.com/{owner}/{name} checked out at branch {branch}. The repository must be public. Each later step is one line of prose, then the command to run exactly as it is, under any shell."
         ),
-        format!("Fetch and check the files, then write them into $DIR/blog-based (run exactly this, under any shell):\nsh -c '{fetch}' sh \"$PAGE\" \"$DIR\""),
-        "Commit them: git -C \"$DIR\" add blog-based && git -C \"$DIR\" commit -m \"blog-based: publish\"".to_string(),
-        format!("Check the commit before you push (run exactly this):\nsh -c '{compare}' sh \"$DIR\""),
-        format!("Push with your own git login: git -C \"$DIR\" push origin {branch}"),
+        format!("Fetch and check the files, and write them into $DIR/blog-based:\nsh -c '{fetch}' sh \"$PAGE\" \"$DIR\""),
+        format!("Commit them, unless nothing changed:\ngit -C \"$DIR\" add blog-based && {{ git -C \"$DIR\" diff --cached --quiet || git -C \"$DIR\" commit -q -m \"blog-based: publish\"; }}"),
+        format!("Check the commit before you push:\nsh -c '{compare}' sh \"$DIR\""),
+        format!("Push with your own git login:\ngit -C \"$DIR\" push origin HEAD:{branch}"),
     ]
 }
 
