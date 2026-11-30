@@ -4,24 +4,35 @@
 # raw.githubusercontent.com at <ref> (a branch or a commit of civic-tech-pioneer/blog-based).
 # He follows the address, asks for new posts until the read ends, and checks: Alice's post at
 # version 3, version 1 byte for byte as posts/blog-based-development.md, no version 4.
+# Editing posts/blog-based-development.md needs alice.sh run again, or the delivery CI goes red.
 set -eu
 P=${1:?page origin}; REF=${2:?ref}
 here=$(cd "$(dirname "$0")" && pwd)
 W="github:civic-tech-pioneer/blog-based@$REF"
 call() { curl -sf -X POST "$P/call" -H "Origin: $P" -H "Content-Type: application/json" -d "$1"; }
+t=$(mktemp); trap 'rm -f "$t"' EXIT
 call "{\"fn\":\"following.follow\",\"args\":{\"address\":\"$W\"}}" >/dev/null
-call "{\"fn\":\"following.refresh\",\"args\":{\"writer\":\"$W\"}}" >/dev/null
+# Wait until a refresh answers remaining 0 and the writer lists p1 at version 3: texts arrive in any
+# order, and latest moves to 3 when version 3 is kept, maybe before versions 1 and 2. An error
+# fails at once.
 i=0
-until call '{"fn":"following.writers","args":null}' | python3 -c '
+while :; do
+  { call "{\"fn\":\"following.refresh\",\"args\":{\"writer\":\"$W\"}}"; echo; call '{"fn":"following.writers","args":null}'; } > "$t"
+  s=$(python3 -c '
 import json, sys
-w = json.load(sys.stdin)["value"][-1]
-if w["error"]: sys.exit("FAIL bob: " + w["error"])
-sys.exit(0 if [(p["id"], p["version"]) for p in w["posts"]] == [("p1", 3)] else 1)'; do
-  i=$((i + 1)); [ $i -lt 60 ] || { echo "FAIL bob: no p1 at version 3 after 60 s" >&2; exit 1; }
+progress, writers = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
+p = progress.get("value", {}).get("ok")
+w = writers["value"][-1]
+error = (p.get("error") if p else str(progress)) or w["error"]
+if error: print("error " + error)
+elif p["remaining"] == 0 and [(x["id"], x["version"]) for x in w["posts"]] == [("p1", 3)]: print("done")
+else: print("wait")' "$t")
+  case $s in done) break;; error*) echo "FAIL bob: ${s#error }" >&2; exit 1;; esac
+  i=$((i + 1)); [ $i -lt 60 ] || { echo "FAIL bob: no p1 at version 3 with nothing remaining after 60 s" >&2; exit 1; }
   sleep 1
 done
-call "{\"fn\":\"following.read\",\"args\":{\"writer\":\"$W\",\"id\":\"p1\",\"version\":1}}" > "${TMPDIR:-/tmp}/bob-read.json"
-python3 - "${TMPDIR:-/tmp}/bob-read.json" "$here/../../posts/blog-based-development.md" <<'PY'
+call "{\"fn\":\"following.read\",\"args\":{\"writer\":\"$W\",\"id\":\"p1\",\"version\":1}}" > "$t"
+python3 - "$t" "$here/../../posts/blog-based-development.md" <<'PY'
 import json, sys
 f = json.load(open(sys.argv[1]))["value"]["ok"]
 want = open(sys.argv[2], encoding="utf-8", newline="").read()
