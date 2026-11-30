@@ -5,6 +5,7 @@
 # saves version 4 without publishing it, chooses github:civic-tech-pioneer/blog-based@<branch>, and
 # runs steps 2 to 4 of `publish.site` in <clone folder> (a clone of this repository at <branch>).
 # The push (step 5) is hers: the folder's owner pushes. tests/journey/bob.sh reads it back.
+# Editing posts/blog-based-development.md needs this script run again (and the push), or the delivery CI goes red.
 set -eu
 P=${1:?page origin}; DIR=${2:?clone folder}; BRANCH=${3:?branch}
 here=$(cd "$(dirname "$0")" && pwd)
