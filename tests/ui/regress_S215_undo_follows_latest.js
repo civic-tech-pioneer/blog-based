@@ -10,6 +10,11 @@ run('regress_S215_undo_follows_latest', async (p) => {
   await p.waitForFunction(() => document.querySelectorAll('#versions option').length === 2);
   const kept = await p.evaluate(() => document.querySelector('#note').textContent);
   if (!/kept/.test(kept)) failures.push('with edits, the note does not say they are kept: ' + JSON.stringify(kept));
+  // #9: typing more while a newer version exists keeps the edits and the version (the !dirty() guard).
+  await p.fill('#text', 'PERSON EDIT 2');
+  await p.waitForTimeout(300);
+  const more = await p.evaluate(() => ({ text: document.querySelector('#text').value, version: document.querySelector('#versions').value }));
+  if (more.text !== 'PERSON EDIT 2' || more.version !== '1') failures.push('typing more with a newer version lost the edits: ' + JSON.stringify(more));
   await p.fill('#text', V1);
   await p.waitForTimeout(300);
   const s = await p.evaluate(() => ({ text: document.querySelector('#text').value,
