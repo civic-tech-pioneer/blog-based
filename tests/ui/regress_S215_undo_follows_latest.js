@@ -23,6 +23,6 @@ run('regress_S215_undo_follows_latest', async (p) => {
   if (s.text !== 'agent v2') failures.push('editor did not move to v2: text ' + JSON.stringify(s.text));
   if (s.version !== '2') failures.push('version picker not on v2: ' + s.version);
   if (s.readOnly) failures.push('v2 is read-only');
-  if (/kept/.test(s.note)) failures.push('note still claims kept edits: ' + JSON.stringify(s.note));
+  if (s.note !== 'Showing v2, the newest.') failures.push('note does not say which version she sees: ' + JSON.stringify(s.note));
   return failures;
 });
