@@ -47,3 +47,15 @@ Outcomes (each issue's check, user-sim on the real preview): (1) #4: after an ag
 Touches: `ui/`, `tests/ui/`, the gate script or CI workflow. Constraints: no new page state beyond what the fixes need.
 
   Merged 2026-11-30 17:20 UTC by Deputy Scissors (PR #8, rebase da95c193; builder claude, reviewer claude (no codex_env); r1 0/4 approve; ~50 min in flight). Digest: undoing back to the old text brings the editor to the agent's newest version, Compare's "to" follows each new version, and the page tests run in CI (#4, #5, #6 closed). User-sim ACCEPTED; adversary not run (no boundaries). R1.1 accepted (input racing one local reload after undo). Polish: #9 (guard), #10.
+
+### S217: upkeep, S215's follow-ups (#9, #10)
+
+Sketched 2026-11-30 by Deputy Scissors. Builder claude, reviewer claude (no `codex_env`). Exempt from size (upkeep); the main line waits on BB-PUBLISH (below). Gate scan: unchanged.
+
+Issues, guard first: #9 (a test pins the `!dirty()` guard: typing more after an agent's newer version keeps the edits), #10 (`tests/ui/run.sh` takes a relative folder from the repo root; the Compare comment says what the code does; after undo switches to the newest version, a short note says which version she sees).
+
+Outcomes: each issue's check holds on the real preview and in CI; dropping `!dirty()` fails the page tests (shown once in the PR); the PR body lists `Fixes #9` and `Fixes #10`; CI green.
+
+Touches: `ui/app.js`, `tests/ui/`. Constraints: no new page state beyond the note. Protects: #9 *guard*, #10 *polish*.
+
+  Merged 2026-11-30 ~18:30 UTC by Deputy Scissors (PR #12, rebase 6658b1d6; builder claude, reviewer claude; r1 0/3 approve; ~1 h in flight). Digest: typing more after an agent's newer version keeps her edits (pinned by a test), the page tests run from the repo root, and after undo a note says which version she sees (#9, #10 closed). User-sim ACCEPTED; adversary not run (no boundaries). R1.1 accepted. Polish #14.
