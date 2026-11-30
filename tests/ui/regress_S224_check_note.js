@@ -1,0 +1,23 @@
+// #23: the Check note with no writer, with a refresh that errs, and while checking (cleared on `changed`).
+const { run } = require('./stub');
+run('regress_S224_check_note', async (p) => {
+  const f = [];
+  const note = () => p.evaluate(() => document.querySelector('#check-note').textContent);
+  const refreshes = () => p.evaluate(() => window.__calls.filter((c) => c.fn === 'following.refresh').length);
+  await p.click('#check');
+  await p.waitForFunction(() => document.querySelector('#check-note').textContent !== '');
+  if (await note() !== 'No writers to check.') f.push('no writers: ' + JSON.stringify(await note()));
+  if (await refreshes() !== 0) f.push('asked a refresh with no writer');
+  await p.evaluate(() => { window.__writers.push({ id: 'w1', address: 'github:a/b@main', name: 'Alice', posts: [], waiting: false, error: null });
+    window.__refreshes = [{ kept: 0, remaining: 0, error: 'boom' }]; });
+  await p.click('#check');
+  await p.waitForFunction(() => /Could not/.test(document.querySelector('#check-note').textContent));
+  if (await note() !== 'Could not check: Alice: boom') f.push('error: ' + JSON.stringify(await note()));
+  await p.click('#check');
+  await p.waitForFunction(() => /Checking/.test(document.querySelector('#check-note').textContent));
+  if (await note() !== 'Checking… new posts show as they arrive.') f.push('checking: ' + JSON.stringify(await note()));
+  await p.evaluate(() => window.__sendChanged());
+  await p.waitForFunction(() => document.querySelector('#check-note').textContent === '', null, { timeout: 2000 })
+    .catch(() => f.push('Checking note not cleared on changed: ' + 'still shown'));
+  return f;
+});
