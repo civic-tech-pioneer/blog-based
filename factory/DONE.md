@@ -59,3 +59,19 @@ Outcomes: each issue's check holds on the real preview and in CI; dropping `!dir
 Touches: `ui/app.js`, `tests/ui/`. Constraints: no new page state beyond the note. Protects: #9 *guard*, #10 *polish*.
 
   Merged 2026-11-30 ~18:30 UTC by Deputy Scissors (PR #12, rebase 6658b1d6; builder claude, reviewer claude; r1 0/3 approve; ~1 h in flight). Digest: typing more after an agent's newer version keeps her edits (pinned by a test), the page tests run from the repo root, and after undo a note says which version she sees (#9, #10 closed). User-sim ACCEPTED; adversary not run (no boundaries). R1.1 accepted. Polish #14.
+
+### S219: publish backends, the design (main line, design slice)
+
+Sketched 2026-11-30 by Deputy Scissors on BB-PUBLISH (Human answers). Builder claude, reviewer claude (no `codex_env`). A design slice: the published-post format and the backends' authority are costly to undo, so they are settled and merged before code depends on them; the build slice (S220) follows on it. Beside S217: no shared file (this slice edits only `spec/`).
+
+Story: Alice chooses where her posts are published: her own watane channel, or GitHub Pages. Bob follows her the same way either way.
+
+Outcomes (a review of the spec diff, checked against watane's specs):
+1. FUNCTIONAL closes O-1 with the human's answer: a publish backend per writer, chosen in the mod, at least the own channel and GitHub Pages; a follower reads either.
+2. TECHNICAL defines the abstraction: what a backend must do (publish a post version, list a writer's posts and versions, read one), the published format both share, and how a follower finds which backend a writer uses.
+3. TECHNICAL defines each backend's authority within watane's rules: the own channel through the channel watane publishes (no new grant); GitHub Pages read with an `http(<host>)` grant for that host only, and written without any token in the mod (watane W30: watane holds no GitHub token; the writer's own `git`/`gh`, or her coding agent, pushes). Each grant is named, and what is not protected is written down.
+4. The build slice's outcomes are listed, ready to sketch as S220.
+
+Touches: `spec/FUNCTIONAL.md`, `spec/TECHNICAL.md` (with the spec-change skill). Interfaces: the published post format (public, costly to undo); watane's `http` grant and channel publishing as watane's specs write them; a needed watane change goes back as `BLOCKED`. Constraints: no code; no new watane grant. Protects: *core*.
+
+  Merged 2026-11-30 ~20:50 UTC by Deputy Paper (PR #15, rebase; design slice; builder claude, reviewer claude; r1 5/11, r2 1/11, r3 2/9 stalled, CUT by Deputy Rock at r3, r4 check 0/6 approve; ~4 h in flight). Digest: the spec now says how a writer publishes posts through a configurable backend (her watane channel or GitHub Pages) and how a site archive is packed, checked and served. R3.1/R3.2 accepted (TECHNICAL 6). r4 user-sim REJECTED 3 on provisional 5.11/5.8 shell steps that fail closed: accepted by the deputy as part of the cut, carried with P4.1-P4.6 to the build slice in #17.
