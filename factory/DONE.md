@@ -75,3 +75,26 @@ Outcomes (a review of the spec diff, checked against watane's specs):
 Touches: `spec/FUNCTIONAL.md`, `spec/TECHNICAL.md` (with the spec-change skill). Interfaces: the published post format (public, costly to undo); watane's `http` grant and channel publishing as watane's specs write them; a needed watane change goes back as `BLOCKED`. Constraints: no code; no new watane grant. Protects: *core*.
 
   Merged 2026-11-30 ~20:50 UTC by Deputy Paper (PR #15, rebase; design slice; builder claude, reviewer claude; r1 5/11, r2 1/11, r3 2/9 stalled, CUT by Deputy Rock at r3, r4 check 0/6 approve; ~4 h in flight). Digest: the spec now says how a writer publishes posts through a configurable backend (her watane channel or GitHub Pages) and how a site archive is packed, checked and served. R3.1/R3.2 accepted (TECHNICAL 6). r4 user-sim REJECTED 3 on provisional 5.11/5.8 shell steps that fail closed: accepted by the deputy as part of the cut, carried with P4.1-P4.6 to the build slice in #17.
+
+### S222: Alice publishes to GitHub, Bob follows her (main line, build)
+
+Sketched 2026-11-30 by Deputy Paper from S219's design (PR #15, "S220: outcomes, ready to sketch"; that list is the acceptance input, named S220 there). Builder claude, reviewer claude (no codex_env). This slice is the GitHub half: the channel half (post packs, S219 list items 4 and 5) is the next sketch, since it needs blog-based's first published release (Waiting on the human). spec-check: S219 r4 ran spec-lint and check-docs at dc8bb5b (pass); no other spec change since.
+
+Story: Alice picks GitHub as her backend in blog-based, publishes a version, and her own tools (her agent with her git login) push the site files; Bob follows her by the address she shares, sees her posts, and is told when a version he kept changed.
+
+Outcomes (user-sim, on the real preview):
+1. WIT 0.2.0 (`publish`, `following`, `published`; TECHNICAL 3.2) with `[http] hosts = ["raw.githubusercontent.com"]`; contract tests cover every F-PUB and F-FOLLOW refusal and keep-first/`changed` (S219 list items 1, 2, 8).
+2. Alice publishes: the page shows backend, address and Publish; `site` and `archive` give the files; the delivery steps of TECHNICAL 5.11/5.8 run green in CI on macOS (zsh too) and Linux (S219 list items 3, 6, 9, 10, and #17: P4.1 to P4.6).
+3. Bob follows Alice's address and sees her published posts as text; a version edited with its index is shown as changed and the first text is kept (F-FOLLOW-7).
+4. The journey "Alice publishes, Bob follows" holds on the real preview against a GitHub test location this repository already allows (a branch or fixture folder of civic-tech-pioneer/blog-based read through raw.githubusercontent.com): no new account, repository or token.
+5. Regression tests named by S219's reviews (S219 list items 8 and 9) are in and green.
+
+Touches: `wit/`, `mod.toml`, `logic/`, `ui/`, `tests/`, `spec/TECHNICAL.md` (section 6 and fixes), `factory/config.toml` (`boundaries`), `.github/workflows/factory-ci.yml` (the steps job).
+Constraints:
+- First task: name TECHNICAL 6's security boundaries (untrusted network content into state and page: the GitHub reader and index rules; followed text in the page) with the files that hold each, and set `boundaries = "spec/TECHNICAL.md section 6"`, so the adversary runs on this slice.
+- Spikes first, as tasks, before code depends on them: `wasi:http` with only wit-bindgen and how to test it offline (unit tests behind `Backend`); the endpoint the delivery steps fetch `publish.archive` from (preview and installed app). Their answers go into TECHNICAL 5.
+- Out: the channel backend and post packs, unfollow, writers on their own domains.
+- Mac checks: the delivery steps under zsh and bsdtar run in `factory-ci.yml` on macOS.
+Fixes #17.
+
+  Merged 2026-11-30 23:05 UTC by Deputy Scissors (PR #20, rebase e888ec2e; builder claude, reviewer claude (no codex_env); r1 3/8, r2 0/6 approve; ~2 h 15 min in flight). Digest: Alice publishes her posts to GitHub with her own tools (or from the Download), checked before anything is written, and Bob follows her by address and is told when a kept version changed (#17 closed). User-sim ACCEPTED; adversary HELD at r2 (r1 BREACHED B4 by a committed symlink, fixed). A1.1 accepted (branch `.` segments, same repository; TECHNICAL 6). Polish #21 to #29.
