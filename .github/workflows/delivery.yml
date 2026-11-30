@@ -41,6 +41,12 @@ jobs:
             page=$(watane-dev serve --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["pages"][0]["url"].rstrip("/"))')
             tests/delivery/run.sh "$page" "$shell"
           done
+      - name: step 2 refuses what it must, under sh, zsh and bash (regress_S222, adv_S222)
+        run: |
+          for shell in sh zsh bash; do
+            tests/delivery/regress_S222_step2_refuses.sh "$shell"
+          done
+          tests/delivery/adv_S222_symlink_in_clone.sh
       - name: Bob follows Alice through raw.githubusercontent.com
         env:
           REF: ${{ github.event.pull_request.head.sha || github.sha }}
