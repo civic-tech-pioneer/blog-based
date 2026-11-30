@@ -3,6 +3,20 @@
 Append-only, newest first. A record: it explains why the documents say what they say, and is never
 cited as a rule.
 
+## 2026-11-30: publish design, review round 1 (S219 r1)
+
+Review round 1 of civic-tech-pioneer/blog-based#15 and the deputy's rulings on it.
+
+- F-PUB-5 changed: the own channel needs a coding agent with watane-dev, a web host and the
+  writer's own login there, besides the app's confirmation (review F1.4)
+- F-FOLLOW-7 narrowed to "if the index later gives another SHA-256"; a text edited without its index
+  is recorded in TECHNICAL 6 Not protected (review F1.5, the deputy's ruling)
+- Quality: the time to reach a follower is given per backend (review P1.3)
+- TECHNICAL 3.2, 4.2, 5.6 to 5.10, 6 and 7 changed: `current` replaces the function `settings`,
+  `site` answers files and steps, the pack carries its texts in `logic/src/site.rs`, a refresh batch
+  is bound by bytes, a mismatched text is skipped and named; A1.1 to A1.3 recorded as accepted risks
+  (the deputy's ruling); followed names and titles use watane dist 4.1's text rules (A1.4)
+
 ## 2026-11-30: publish backends designed; O-1 closed (S219)
 
 The human (BB-PUBLISH, relayed by the sync session): "I would say a configurable back-end, including
