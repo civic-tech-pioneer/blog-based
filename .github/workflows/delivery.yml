@@ -1,0 +1,73 @@
+# The delivery steps of blog-based's publish.site (TECHNICAL 5.8, 5.11) and the follower's read of
+# GitHub (5.9), on the systems writers use: macOS (sh, zsh, bash; bsdtar, shasum, its base64)
+# against a real preview, and Linux (GNU tar; Alpine's busybox and sha256sum) against recorded
+# answers, since watane ships no Linux build. The journey's follower half reads, through
+# raw.githubusercontent.com, the site that tests/journey/alice.sh committed to this repository.
+name: delivery
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: delivery-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: watane-dev from watane's release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.1.1 --repo civic-tech-pioneer/watane -p 'watane-*-aarch64-apple-darwin.tar.gz' -O - | tar xz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP"/watane-*/bin >> "$GITHUB_PATH"
+          rustup target add wasm32-wasip2
+      - name: delivery steps under sh, zsh and bash (regress_S219_archive_roundtrip)
+        run: |
+          for shell in sh zsh bash; do
+            watane-dev serve --stop --json > /dev/null 2>&1 || true
+            page=$(watane-dev serve --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["pages"][0]["url"].rstrip("/"))')
+            tests/delivery/run.sh "$page" "$shell"
+          done
+      - name: Bob follows Alice through raw.githubusercontent.com
+        env:
+          REF: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          watane-dev serve --stop --json > /dev/null 2>&1 || true
+          page=$(watane-dev serve --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["pages"][0]["url"].rstrip("/"))')
+          tests/journey/bob.sh "$page" "$REF"
+      - name: stop the preview
+        if: always()
+        run: watane-dev serve --stop --json || true
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: delivery steps on GNU tools, recorded answers
+        run: |
+          python3 tests/delivery/serve.py tests/delivery/recorded 8765 &
+          sleep 1
+          for shell in sh bash; do RECORDED=1 tests/delivery/run.sh http://127.0.0.1:8765 "$shell"; done
+      - name: delivery steps on Alpine (busybox, sha256sum and no shasum)
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w alpine:3.20 sh -c '
+            apk add -q git curl python3 >/dev/null &&
+            { python3 tests/delivery/serve.py tests/delivery/recorded 8765 & } && sleep 1 &&
+            ! command -v shasum &&
+            RECORDED=1 tests/delivery/run.sh http://127.0.0.1:8765 sh'

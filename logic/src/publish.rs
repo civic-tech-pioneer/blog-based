@@ -235,13 +235,13 @@ if printf QQ== | base64 -d >/dev/null 2>&1; then b64d() {{ base64 -d; }}; else b
 t=$(mktemp -d); trap "rm -rf \"$t\"" EXIT
 curl -sf -X POST "$P/call" -H "Origin: $P" -H "Content-Type: application/json" -d "{{\"fn\":\"publish.archive\",\"args\":null}}" > "$t/answer"
 grep -o "blog-based-archive:[A-Za-z0-9+/=]*" "$t/answer" | head -n 1 | cut -d: -f2 | b64d > "$t/site.tar"
-echo "{archive_sha256}  $t/site.tar" | sum -c --quiet >&2 || {{ echo "the archive does not match site: run the steps again" >&2; exit 1; }}
+echo "{archive_sha256}  $t/site.tar" | sum -c >&2 || {{ echo "the archive does not match site: run the steps again" >&2; exit 1; }}
 tar -tvf "$t/site.tar" > "$t/list"; test -s "$t/list"
 if grep -v "^-" "$t/list" >&2; then echo "the archive holds more than regular files" >&2; exit 1; fi
 tar -tf "$t/site.tar" > "$t/names"
 if grep -vxE "blog-based/([.]gitattributes|index[.]json|SHA256SUMS|posts/p[1-9][0-9]*/[1-9][0-9]*[.]txt)" "$t/names" >&2; then echo "the archive holds an unexpected path" >&2; exit 1; fi
 mkdir "$t/x"; tar -xf "$t/site.tar" -C "$t/x"
-(cd "$t/x" && sum -c --quiet blog-based/SHA256SUMS >&2)
+(cd "$t/x" && sum -c blog-based/SHA256SUMS >&2)
 cut -c67- "$t/x/blog-based/SHA256SUMS" | sort > "$t/listed"
 (cd "$t/x" && find . -type f ! -path ./blog-based/SHA256SUMS | cut -c3- | sort) > "$t/found"
 cmp -s "$t/listed" "$t/found" || {{ echo "SHA256SUMS does not list exactly the files" >&2; exit 1; }}
@@ -255,7 +255,7 @@ t=$(mktemp -d); trap "rm -rf \"$t\"" EXIT; cd "$D"
 git cat-file -p HEAD:blog-based/SHA256SUMS > "$t/sums"
 cut -c67- "$t/sums" > "$t/paths"
 while read -r p; do mkdir -p "$t/c/${{p%/*}}"; git cat-file -p "HEAD:$p" > "$t/c/$p"; done < "$t/paths"
-(cd "$t/c" && sum -c --quiet "$t/sums" >&2) || {{ echo "a committed file differs from SHA256SUMS: do not push" >&2; exit 1; }}
+(cd "$t/c" && sum -c "$t/sums" >&2) || {{ echo "a committed file differs from SHA256SUMS: do not push" >&2; exit 1; }}
 cmp -s "$t/sums" blog-based/SHA256SUMS || {{ echo "the committed SHA256SUMS is not the one written: do not push" >&2; exit 1; }}
 echo "the commit holds the files byte for byte" >&2"#
     );
