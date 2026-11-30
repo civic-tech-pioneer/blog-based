@@ -1,4 +1,4 @@
-package mods:blog-based@0.1.0;
+package mods:blog-based@0.2.0;
 
 interface posts {
   /// A post as listed: its id, and the title and number of its latest version.
@@ -19,7 +19,75 @@ interface posts {
   diff: func(id: string, %from: u32, to: u32) -> result<list<line>, string>;
 }
 
+/// What the writer publishes, and where (TECHNICAL 3.2).
+interface publish {
+  use posts.{summary};
+  /// A GitHub repository whose branch GitHub Pages serves.
+  record repository { owner: string, repo: string, branch: string }
+  variant backend {
+    /// The writer's own watane channel, by its link `watane:<key>@<base>`; none before the
+    /// channel's first release, which gives the key and the base.
+    channel(option<string>),
+    github(repository),
+  }
+  /// `address` is the writer's address, none until a backend is chosen and, for a channel,
+  /// until its link is given.
+  record settings { backend: option<backend>, name: string, address: option<string> }
+  /// What `site` answers: the number of files that `archive` holds, the lowercase hex SHA-256
+  /// and the byte size of the archive it decodes to, and the steps that put the files on the
+  /// backend, in order. It carries no file content.
+  record delivery { files: u32, archive-sha256: string, archive-bytes: u32, steps: list<string> }
+
+  current: func() -> settings;
+  /// Chooses the backend and the name followers see.
+  choose: func(backend: backend, name: string) -> result<settings, string>;
+  /// Publishes versions 1 to `version` of post `id`; answers the post's highest published version.
+  publish: func(id: string, version: u32) -> result<summary, string>;
+  /// What to do with the files for the chosen backend.
+  site: func() -> result<delivery, string>;
+  /// The same files as one archive, for a command or a download to write to disk; never meant
+  /// for an agent's context.
+  archive: func() -> result<string, string>;
+}
+
+/// The writers this person follows, and their posts as kept (TECHNICAL 3.2, 5.9).
+interface following {
+  use posts.{summary, post};
+  /// `id` is the writer id; `waiting`: a channel writer with nothing kept; `error`: why the last
+  /// read of the backend failed, none after a read that succeeded.
+  record writer { id: string, address: string, name: string, posts: list<summary>,
+                  waiting: bool, error: option<string> }
+  /// A kept version; `changed`: the backend's index has since given another SHA-256 for it.
+  record followed { post: post, changed: bool }
+  /// `kept`: versions kept by this call; `remaining`: versions known and not kept yet;
+  /// `error`: why the backend could not be read (also kept in `writer.error`).
+  record progress { kept: u32, remaining: u32, error: option<string> }
+
+  follow: func(address: string) -> result<writer, string>;
+  writers: func() -> list<writer>;
+  /// Starts reading the writer's backend; the read goes on after the call answers (5.9).
+  refresh: func(writer: string) -> result<progress, string>;
+  read: func(writer: string, id: string, version: option<u32>) -> result<followed, string>;
+}
+
+/// The collect that post packs answer (TECHNICAL 5.7; the channel half builds it).
+interface published {
+  /// One published version that a pack holds. `writer` is `watane:<key>`.
+  record entry { writer: string, name: string, id: string, version: u32, title: string,
+                 sha256: string }
+  index: func(writer: string) -> list<entry>;
+  writers: func() -> list<string>;
+  text: func(writer: string, id: string, version: u32) -> list<string>;
+}
+
 world blog-based {
   import watane:host/state@0.1.0;
+  import watane:host/https-stream@0.1.0;
+  import watane:host/streams@0.1.0;
+  import watane:host/host-info@0.1.0;
+  import published;
   export posts;
+  export publish;
+  export following;
+  export watane:host/stream-sink@0.1.0;
 }

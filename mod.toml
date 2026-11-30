@@ -1,2 +1,5 @@
 name = "Blog-based development"
-summary = "Write posts, keep every version of them, and see what changed between two versions."
+summary = "Write posts, keep every version, publish them to GitHub Pages, and follow other writers by their address."
+
+[http]
+hosts = ["raw.githubusercontent.com"]
