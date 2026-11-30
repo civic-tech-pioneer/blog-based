@@ -3,6 +3,21 @@
 Append-only, newest first. A record: it explains why the documents say what they say, and is never
 cited as a rule.
 
+## 2026-11-30: publish design, review round 2 (S219 r2)
+
+Review round 2 of civic-tech-pioneer/blog-based#15 and the deputy's rulings on it.
+
+- F-PUB-6 changed: for their own channel, the address comes once its first release has given the
+  channel's link (review P2.1)
+- TECHNICAL 5.11 added: the files reach disk byte for byte as one checked archive, by commands,
+  never through an agent's context or a clipboard; `site.rs` is ASCII (`escape_default`); red tests
+  named for S220 (review F2.1, the deputy's ruling)
+- TECHNICAL 3.2, 4.1, 4.2, 5.6 to 5.10 and 7 changed: `archive` added and `delivery` carries no
+  content; `published.index` takes the writer, `writers` added; the writer refuses what readers
+  refuse; one cap C on `archive`'s bytes for both backends, measured by S220; a refresh counts the
+  index and `writer/<k>`; the pack's test delivers; TOML escapes named; a kept version keeps its
+  first title (review P2.2 to P2.11, the deputy's ruling)
+
 ## 2026-11-30: publish design, review round 1 (S219 r1)
 
 Review round 1 of civic-tech-pioneer/blog-based#15 and the deputy's rulings on it.
