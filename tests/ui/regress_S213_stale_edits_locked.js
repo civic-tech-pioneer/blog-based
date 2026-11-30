@@ -1,7 +1,7 @@
 const { chromium } = require('/opt/node22/lib/node_modules/playwright');
 const fs = require('fs');
 const path = require('path');
-const ui = process.argv[2] || path.join(__dirname, '..', 'ui');
+const ui = process.argv[2] || path.join(__dirname, '..', '..', 'ui');
 const stub = `
 window.__posts = { p1: ['# T\\n\\none\\n'] };
 let handler = null;
