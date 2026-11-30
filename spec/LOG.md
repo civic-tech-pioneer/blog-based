@@ -3,6 +3,20 @@
 Append-only, newest first. A record: it explains why the documents say what they say, and is never
 cited as a rule.
 
+## 2026-11-30: publish design, review round 3 (S219 r3)
+
+Review round 3 of civic-tech-pioneer/blog-based#15 and the deputy's rulings on it.
+
+- TECHNICAL 4.2, 5.8 changed: no `.nojekyll`; the archive writes nothing outside `blog-based/`,
+  `.txt` files are served as they are since they have no front matter (review F3.1)
+- TECHNICAL 5.7 changed: the channel rerun ends with `publish.version_exists` as expected and the
+  agent never raises the version (review F3.2)
+- TECHNICAL 5.7, 5.8, 5.10, 5.11 changed: the steps are joined with `&&`, list the archive, extract
+  into a temporary folder and compare committed blobs; `sha256sum` fallback; one Download name
+  (review P3.1, P3.2, P3.4, P3.6 to P3.8, the deputy's ruling)
+- TECHNICAL 6 changed: a blog-based build is trusted, and the archive's hash is not authentication
+  (review R3.1, R3.2, accepted)
+
 ## 2026-11-30: publish design, review round 2 (S219 r2)
 
 Review round 2 of civic-tech-pioneer/blog-based#15 and the deputy's rulings on it.
