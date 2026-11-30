@@ -230,11 +230,15 @@ pub(crate) fn steps(repo: &Repo, archive_sha256: &str) -> Vec<String> {
     let Repo { owner, repo: name, branch } = repo;
     let sum = r#"if command -v shasum >/dev/null 2>&1; then sum() { shasum -a 256 "$@"; }; else sum() { sha256sum "$@"; }; fi"#;
     let fetch = format!(
-        r#"set -eu; P=$1; D=$2; {sum}
+        r#"set -eu; P=${{1:-}}; D=${{2:-}}; F=${{3:-}}; {sum}
+test -n "$D" || {{ echo "DIR is empty: set it to the clone" >&2; exit 1; }}
+test -d "$D" || {{ echo "DIR is not a folder: $D" >&2; exit 1; }}
 if printf QQ== | base64 -d >/dev/null 2>&1; then b64d() {{ base64 -d; }}; else b64d() {{ base64 -D; }}; fi
 t=$(mktemp -d); trap "rm -rf \"$t\"" EXIT
-curl -sf -X POST "$P/call" -H "Origin: $P" -H "Content-Type: application/json" -d "{{\"fn\":\"publish.archive\",\"args\":null}}" > "$t/answer"
-grep -o "blog-based-archive:[A-Za-z0-9+/=]*" "$t/answer" | head -n 1 | cut -d: -f2 | b64d > "$t/site.tar"
+if [ -n "$F" ]; then cp "$F" "$t/site.tar"; else
+test -n "$P" || {{ echo "PAGE is empty: set it to the page origin, or SITE_TAR to the downloaded blog-based-site.tar" >&2; exit 1; }}
+curl -sf -X POST "$P/call" -H "Origin: $P" -H "Content-Type: application/json" -d "{{\"fn\":\"publish.archive\",\"args\":null}}" > "$t/answer" || {{ echo "cannot reach the page at $P" >&2; exit 1; }}
+grep -o "blog-based-archive:[A-Za-z0-9+/=]*" "$t/answer" | head -n 1 | cut -d: -f2 | b64d > "$t/site.tar"; fi
 echo "{archive_sha256}  $t/site.tar" | sum -c >&2 || {{ echo "the archive does not match site: run the steps again" >&2; exit 1; }}
 tar -tvf "$t/site.tar" > "$t/list"; test -s "$t/list"
 if grep -v "^-" "$t/list" >&2; then echo "the archive holds more than regular files" >&2; exit 1; fi
@@ -246,11 +250,14 @@ cut -c67- "$t/x/blog-based/SHA256SUMS" | sort > "$t/listed"
 (cd "$t/x" && find . -type f ! -path ./blog-based/SHA256SUMS | cut -c3- | sort) > "$t/found"
 cmp -s "$t/listed" "$t/found" || {{ echo "SHA256SUMS does not list exactly the files" >&2; exit 1; }}
 (cut -c67- "$t/x/blog-based/SHA256SUMS"; echo blog-based/SHA256SUMS) > "$t/move"
+ok() {{ if [ -L "$D/$1" ] || {{ [ -e "$D/$1" ] && ! [ "$2" "$D/$1" ]; }}; then echo "the clone holds a link or an unexpected file at blog-based: $1 (do not push)" >&2; exit 1; fi; }}
+while read -r p; do q=blog-based; ok "$q" -d; r=${{p#blog-based/}}; while [ "${{r#*/}}" != "$r" ]; do q=$q/${{r%%/*}}; r=${{r#*/}}; ok "$q" -d; done; ok "$p" -f; done < "$t/move"
 while read -r p; do mkdir -p "$D/${{p%/*}}"; cp "$t/x/$p" "$D/$p"; done < "$t/move"
 echo "wrote $(wc -l < "$t/move" | tr -d " ") files into $D/blog-based" >&2"#
     );
     let compare = format!(
-        r#"set -eu; D=$1; {sum}
+        r#"set -eu; D=${{1:-}}; {sum}
+test -n "$D" || {{ echo "DIR is empty: set it to the clone" >&2; exit 1; }}
 t=$(mktemp -d); trap "rm -rf \"$t\"" EXIT; cd "$D"
 git cat-file -p HEAD:blog-based/SHA256SUMS > "$t/sums"
 cut -c67- "$t/sums" > "$t/paths"
@@ -261,12 +268,12 @@ echo "the commit holds the files byte for byte" >&2"#
     );
     vec![
         format!(
-            "Set PAGE to this mod's page origin without the trailing / (preview: result.pages[0].url of `watane-dev serve --json`; app: the page's address), and DIR to the absolute path of a clone of https://github.com/{owner}/{name} checked out at branch {branch}. The repository must be public. Each later step is one line of prose, then the command to run exactly as it is, under any shell."
+            "Set PAGE to this mod's page origin without the trailing / (preview: result.pages[0].url of `watane-dev serve --json`; app: the page's address), and DIR to the absolute path of a clone of https://github.com/{owner}/{name} checked out at branch {branch}. The repository must be public. A writer who saved blog-based-site.tar with the page's Download sets SITE_TAR to its absolute path instead of PAGE: step 2 then starts from that file, with the same checks. Each later step is one line of prose, then the command to run exactly as it is, under any shell."
         ),
-        format!("Fetch and check the files, and write them into $DIR/blog-based:\nsh -c '{fetch}' sh \"$PAGE\" \"$DIR\""),
-        format!("Commit them, unless nothing changed:\ngit -C \"$DIR\" add blog-based && {{ git -C \"$DIR\" diff --cached --quiet || git -C \"$DIR\" commit -q -m \"blog-based: publish\"; }}"),
+        format!("Fetch and check the files, and write them into $DIR/blog-based:\nsh -c '{fetch}' sh \"${{PAGE:-}}\" \"$DIR\" \"${{SITE_TAR:-}}\""),
+        format!("Commit them, unless nothing changed:\ngit -C \"${{DIR:?set DIR to the clone}}\" add blog-based && {{ git -C \"$DIR\" diff --cached --quiet || git -C \"$DIR\" commit -q -m \"blog-based: publish\"; }}"),
         format!("Check the commit before you push:\nsh -c '{compare}' sh \"$DIR\""),
-        format!("Push with your own git login:\ngit -C \"$DIR\" push origin HEAD:{branch}"),
+        format!("Push with your own git login:\ngit -C \"${{DIR:?set DIR to the clone}}\" push origin HEAD:{branch}"),
     ]
 }
 

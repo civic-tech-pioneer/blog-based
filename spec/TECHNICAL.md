@@ -285,7 +285,8 @@ blog-based/
   Nothing is written outside `blog-based/`.
 - A reader ignores fields it does not know; a later format that changes a meaning has another
   `format` number. A reader refuses: a `format` other than 1 (`<writer> publishes format <n>`), an
-  id that is not `p` and a number from 1 to 4 294 967 295 (u32) without leading zeros, versions that
+  id that is not `p` and a number from 1 to 4 294 967 295 (u32) without leading zeros, an id that
+  appears twice (`post <id> appears twice`), versions that
   are not 1 to n in order, a `sha256` that is not 64 lowercase hex, a name or a title that breaks
   watane's text rules (3.2), an `index.json` or a text above 4 MiB, and more than 10 000 posts. A
   writer never publishes what these rules refuse: `publish` refuses a text above 4 MiB, and
@@ -591,7 +592,9 @@ change line ends. Any of these would make a follower skip the version for good (
   JSON answer by its prefix alone.
 - `site` answers the number of files, the SHA-256 and the byte size of the decoded archive, and the
   steps (`publish::steps`). Step 1 is prose: set `PAGE` to the mod's page origin (the preview's
-  `result.pages[0].url` without its `/`, or the page's address in the app) and `DIR` to the clone.
+  `result.pages[0].url` without its `/`, or the page's address in the app) and `DIR` to the clone;
+  a writer who saved the page's Download sets `SITE_TAR` to that `blog-based-site.tar` instead of
+  `PAGE`.
   Each later step is one line of prose, then one command to run as it is: 2, fetch, check and write
   the files; 3, `git add blog-based` and commit unless nothing changed; 4, compare the commit (5.8);
   5, push with the writer's own login.
@@ -600,25 +603,33 @@ change line ends. Any of these would make a follower skip the version for good (
   answers one JSON value, of which `grep -o ... | head -n 1` takes the one match. The MCP endpoint
   needs an `initialize` session and the agent's token first, and agents cut its tool results; it is
   not used. A `/call` request body is at most 1 MiB (host 4); its answer is not bounded by that.
-- Steps 2 and 4 are POSIX `sh` scripts run as `sh -c '<script>' sh "$PAGE" "$DIR"`, so the agent's
+- Steps 2 and 4 are POSIX `sh` scripts run as `sh -c '<script>' sh "${PAGE:-}" "$DIR" "${SITE_TAR:-}"`
+  (step 4: `sh "$DIR"`), so the agent's
   shell (zsh on macOS) never splits or expands them (S219 P4.1); they hold no single quote, and each
   is self-contained: it defines its own `sum` (`shasum -a 256`, or `sha256sum` where shasum is
   missing: minimal Fedora, RHEL, Alpine) and `b64d` (`base64 -d`, or `-D` on macOS before 13,
   P4.6), and works in its own `mktemp -d` folder that a trap removes, so nothing is left in the clone
-  (P4.2, P4.4). Step 2: `set -eu`; fetch `publish.archive` with `curl -sf`; decode; check the
+  (P4.2, P4.4). Step 2: `set -eu`; refuse an empty `DIR` or one that is not a folder; take
+  `SITE_TAR` when it is given, or else refuse an empty `PAGE`, fetch `publish.archive` with
+  `curl -sf` (`cannot reach the page at <PAGE>` when it fails) and decode; check the
   archive's SHA-256 against `site`'s; list it (`tar -tvf`) and refuse an empty listing, any member
   that is not a regular file and any path other than `blog-based/` `.gitattributes`, `index.json`,
   `SHA256SUMS` or `posts/p<n>/<n>.txt`; extract into the temporary folder; check every file against
-  `SHA256SUMS` and that `SHA256SUMS` lists exactly the extracted files; only then copy the listed
+  `SHA256SUMS` and that `SHA256SUMS` lists exactly the extracted files; refuse, before any write,
+  when `$DIR/blog-based`, a folder under it on the way to a listed file, or a listed file is a link
+  or exists as another kind (a file where a folder goes, or the reverse), since a link committed to
+  the clone would make `cp` write outside it (B4; review S222 F1.1); only then copy the listed
   files and `SHA256SUMS` into `$DIR/blog-based`. No check ends in a pipe into `tar`, and each writes
   its output to stderr (P4.3). Step 4 runs before the push (P4.2): it reads every file that the
   committed `SHA256SUMS` lists back from the commit with `git cat-file`, checks them, and checks that
   the committed `SHA256SUMS` is the one written. A failed check says what does not match and stops;
   the writer runs the steps again (a `publish` between `site` and `archive` fails the first check).
-- The writer who pushes by hand starts from the page's Download (5.10) with the same checks.
+- The writer who pushes by hand starts from the page's Download (5.10): with `SITE_TAR` set to the
+  saved `blog-based-site.tar`, step 2 runs the same SHA-256, listing, path, `SHA256SUMS` and link
+  checks on that file and needs no `PAGE` (review S222 F1.2).
 - C, the cap on what `site` delivers, is one byte size of `archive`'s answer, for both backends:
   12 MiB (12 582 912 bytes), `publish::ARCHIVE_CAP`. Measured by S222 on the preview: 9 published
-  versions of 1 MiB give an answer of 12.3 MB in 0.32 s, within host 6.2's 64 MiB of memory (the
+  versions just below 1 MiB give an answer of 12.3 MB in 0.32 s, within host 6.2's 64 MiB of memory (the
   call holds the texts, the archive and its base64, about 3.5 times the archive) and its fuel and
   time; the tenth `publish` is refused. A channel's `site.rs` grows by escaping (up to 5 times for
   control characters, 1 to 3 times for prose); the channel slice measures it against the same C.
@@ -629,7 +640,10 @@ change line ends. Any of these would make a follower skip the version for good (
   `*.txt ident` in its root `.gitattributes`; every committed file matches `SHA256SUMS`, the CRLF
   text keeps its CRs, nothing else is left). `.github/workflows/delivery.yml` runs it on macOS
   against a preview, and on Linux and Alpine (busybox, no shasum) against recorded answers
-  (`tests/delivery/serve.py`). `regress_S219_site_rs_ascii` belongs to the channel slice.
+  (`tests/delivery/serve.py`). `tests/delivery/regress_S222_step2_refuses.sh` (the Download as
+  `SITE_TAR`, a changed Download, an empty `DIR` or `PAGE`, a page that cannot be reached, a link or
+  a path of the wrong kind under `blog-based/`) and `adv_S222_symlink_in_clone.sh` (B4) run step 2
+  on the recorded answers, on Linux. `regress_S219_site_rs_ascii` belongs to the channel slice.
 
 ## 6. Security
 
@@ -651,7 +665,7 @@ named here gets the adversary):
 | B1 | untrusted network content into state: what a GitHub repository (or GitHub) answers becomes kept versions only through 4.2's reader rules, the 4 MiB body cap, the SHA-256 of each text, and keep-first | a followed writer, anyone who can push to her repository, or GitHub | `items` caps a body at 4 MiB and cancels the stream; `index_ended` writes nothing of an index that fails the rules; `keep` writes a version once | `logic/src/follow.rs`, `logic/src/format.rs`, `logic/src/kv.rs` |
 | B2 | followed text, names and titles into the page: shown as text, never as HTML | the same | `textContent` only | `ui/app.js`, `ui/index.html` |
 | B3 | what leaves the machine: `site` and `archive` hold only published versions (F-PUB-3); requests go only to `raw.githubusercontent.com` (the grant), at URLs built from a parsed address and ids and versions that passed 4.2's rules | a caller of the mod, a hostile index (ids and versions in URLs) | `collect` reads versions 1 to `published/<id>`; `raw_url` from a parsed `Repo`; the host refuses other hosts | `logic/src/publish.rs`, `logic/src/format.rs`, `logic/src/follow.rs`, `mod.toml`, `wit/world.wit` |
-| B4 | the steps run on the writer's machine with her rights: they write only `blog-based/` files that pass both checks, and nothing else | a changed archive between `site` and the fetch, or a hostile build's archive | the listing, path and `SHA256SUMS` checks of 5.11 before any write; scripts quoted for any shell | `logic/src/publish.rs`, `logic/src/codec.rs`, `tests/delivery/` |
+| B4 | the steps run on the writer's machine with her rights: they write only `blog-based/` files that pass both checks, and nothing else | a changed archive between `site` and the fetch, or a hostile build's archive | the listing, path and `SHA256SUMS` checks of 5.11, and no link or path of another kind where step 2 writes, before any write; scripts quoted for any shell | `logic/src/publish.rs`, `logic/src/codec.rs`, `tests/delivery/` |
 
 Grants, each approved by the participant in watane (watane section 3):
 
@@ -679,6 +693,9 @@ Not protected:
 - the network grant reaches every path of `raw.githubusercontent.com`, so blog-based can read any
   public repository there, and a changed build of it could send data out in request paths. This
   build builds URLs only from a followed address and ids and versions that passed 4.2's rules.
+- a branch with `.` or `..` segments (`github:o/r@./x`) is normalised away by the URL parser, so a
+  read can reach another path of the same repository than the address names; the host and the
+  repository stay the same, and nothing leaves the machine (review S222 A1.1).
 - a GitHub writer's published versions are not signed: whoever can push to the repository, or
   GitHub itself, can change or remove them. A follower keeps the first text and is told of a change
   (F-FOLLOW-7); a follower who first reads after the change sees only the changed text.
