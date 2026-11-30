@@ -1,5 +1,4 @@
 //! The published format and addresses (TECHNICAL 4.2).
-#![allow(dead_code)]
 
 use serde::{Deserialize, Serialize};
 

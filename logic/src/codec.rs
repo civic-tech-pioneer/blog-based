@@ -1,5 +1,4 @@
 //! Byte codecs: SHA-256 (TECHNICAL 4.2), base64 and ustar (TECHNICAL 5.11).
-#![allow(dead_code)] // callers come in S222-6
 
 const K: [u32; 64] = [
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,

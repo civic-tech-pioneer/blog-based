@@ -225,12 +225,11 @@ fn index_ended(k: usize, mut r: ReadState, answer: Answer) {
     let mut w = state(k);
     let result = match answer.ok() {
         Ok(body) => format::read_index(&w.address, body),
-        Err(why) if answer.status == Some(404) => {
+        Err(_) if answer.status == Some(404) => {
             let branch = match format::parse_address(&w.address) {
                 Ok(Writer::Github(Repo { branch, .. })) => branch,
                 _ => String::new(),
             };
-            let _ = why;
             Err(format!(
                 "{}: no blog-based/index.json on branch {branch} (is the repository public and pushed?)",
                 w.address
