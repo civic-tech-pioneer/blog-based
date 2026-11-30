@@ -6,8 +6,10 @@ const from = $('from');
 const to = $('to');
 
 // id: open post (null for a new one); latest: its newest version; viewing: version shown;
+// editing: the text box is editable (a new post, or the version shown was the latest when loaded;
+// it stays so when another writer saves, so unsaved edits can still be saved as the next version);
 // base: the text last loaded or saved, to tell unsaved edits from none.
-const state = { id: null, latest: 0, viewing: null, base: '' };
+const state = { id: null, latest: 0, viewing: null, editing: true, base: '' };
 
 const fail = (error) => { alertLine.textContent = (error && error.message) || String(error); };
 const clear = () => { alertLine.textContent = ''; };
@@ -18,8 +20,10 @@ const call = (fn, args) => watane.call(fn, args === undefined ? null : args).the
   return reply;
 }, (error) => { fail(error); return null; });
 
-const readOnly = () => state.viewing !== null && state.viewing !== state.latest;
+const readOnly = () => !state.editing;
 const dirty = () => !readOnly() && textBox.value !== state.base;
+// True when nothing unsaved would be lost, or the person agrees to discard it.
+const mayLeave = () => !dirty() || window.confirm('Discard your unsaved edits?');
 
 function fillSelect(select, count, selected) {
   select.replaceChildren();
@@ -49,6 +53,7 @@ function load(post) {
   state.id = post.id;
   state.latest = post.latest;
   state.viewing = post.version;
+  state.editing = post.version === post.latest;
   state.base = post.text;
   textBox.value = post.text;
   $('note').textContent = readOnly() ? 'Version v' + post.version + ' is read-only; the latest is v' + post.latest + '.' : '';
@@ -70,7 +75,7 @@ function renderList(list) {
     v.textContent = 'v' + item.version;
     button.append(title, v);
     if (item.id === state.id) button.setAttribute('aria-current', 'true');
-    button.addEventListener('click', () => openPost(item.id, null));
+    button.addEventListener('click', () => { if (mayLeave()) openPost(item.id, null); });
     li.appendChild(button);
     ul.appendChild(li);
   }
@@ -89,7 +94,7 @@ function openPost(id, version) {
 }
 
 function newPost() {
-  state.id = null; state.latest = 0; state.viewing = null; state.base = '';
+  state.id = null; state.latest = 0; state.viewing = null; state.editing = true; state.base = '';
   textBox.value = '';
   $('note').textContent = '';
   $('diff').replaceChildren();
@@ -147,10 +152,10 @@ function changed() {
 
 versions.addEventListener('change', () => {
   const n = Number(versions.value);
-  if (dirty() && !window.confirm('Discard your unsaved edits?')) { versions.value = String(state.viewing); return; }
+  if (!mayLeave()) { versions.value = String(state.viewing); return; }
   openPost(state.id, n);
 });
-$('new').addEventListener('click', newPost);
+$('new').addEventListener('click', () => { if (mayLeave()) newPost(); });
 $('save').addEventListener('click', save);
 $('compare').addEventListener('click', compare);
 watane.on((message) => { if (message.type === 'changed') changed(); });
