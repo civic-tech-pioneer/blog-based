@@ -30,6 +30,34 @@
     <pre id="diff" aria-label="Differences"></pre>
   </section>
 </div>
+<section aria-label="Publish" id="publish">
+  <h2>Publish</h2>
+  <p id="backend"></p>
+  <form id="choose">
+    <label for="owner">GitHub owner</label> <input id="owner" required>
+    <label for="repo">Repo</label> <input id="repo" required>
+    <label for="branch">Branch</label> <input id="branch" value="main" required>
+    <label for="name">Name</label> <input id="name" required>
+    <button type="submit">Choose GitHub</button>
+  </form>
+  <p><button id="publish-now" type="button" disabled>Publish</button> <span id="publish-note" role="status"></span></p>
+  <p><button id="site" type="button">Get the files</button> <button id="download" type="button">Download</button></p>
+  <p id="site-summary" role="status"></p>
+  <pre id="steps" aria-label="Steps for your agent" hidden></pre>
+</section>
+<section aria-label="Following" id="following">
+  <h2>Following</h2>
+  <form id="follow">
+    <label for="address">Address</label> <input id="address" required>
+    <button type="submit">Follow</button>
+  </form>
+  <p><button id="check" type="button">Check for new posts</button> <span id="check-note" role="status"></span></p>
+  <p id="no-writers" hidden>Not following anyone yet.</p>
+  <ul id="writers"></ul>
+  <h3 id="followed-heading" hidden></h3>
+  <p id="followed-note" role="status"></p>
+  <pre id="followed-text" aria-label="Followed post (read-only)" hidden></pre>
+</section>
 <script src="/watane.js"></script>
 <script src="app.js"></script>
 </body>

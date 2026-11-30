@@ -48,6 +48,8 @@ function renderEditor() {
   $('compare').disabled = state.latest < 1;
   textBox.readOnly = readOnly();
   $('save').disabled = readOnly();
+  $('publish-now').disabled = !open;
+  $('publish-now').textContent = open ? 'Publish v' + state.viewing : 'Publish';
 }
 
 function load(post) {
@@ -168,5 +170,146 @@ textBox.addEventListener('input', () => {
   }
 });
 $('compare').addEventListener('click', compare);
-watane.on((message) => { if (message.type === 'changed') changed(); });
+
+// Publish (TECHNICAL 5.10).
+function renderBackend(current) {
+  let text = 'No backend yet';
+  const b = current && current.backend;
+  if (b && b.github) text = 'GitHub: ' + b.github.owner + '/' + b.github.repo + ' (' + b.github.branch + ')';
+  else if (b && 'channel' in b) text = 'Channel' + (b.channel ? ': ' + b.channel : '');
+  if (current && current.name) text += '; name: ' + current.name;
+  if (current && current.address) text += '; address: ' + current.address;
+  $('backend').textContent = text;
+}
+const readBackend = () => call('publish.current').then((current) => { if (current) renderBackend(current); });
+
+$('choose').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const backend = { github: { owner: $('owner').value, repo: $('repo').value, branch: $('branch').value } };
+  call('publish.choose', { backend, name: $('name').value }).then((settings) => { if (settings) { clear(); readBackend(); } });
+});
+$('publish-now').addEventListener('click', () => {
+  if (state.id === null || state.viewing === null) return;
+  const version = state.viewing;
+  call('publish.publish', { id: state.id, version }).then((summary) => {
+    if (!summary) return;
+    clear();
+    $('publish-note').textContent = 'Published v' + version + ' of post ' + state.id + '.';
+    readBackend();
+  });
+});
+$('site').addEventListener('click', () => {
+  call('publish.site').then((site) => {
+    if (!site) return;
+    clear();
+    const steps = $('steps');
+    steps.textContent = site.steps.join('\n');
+    steps.hidden = false;
+    $('site-summary').textContent = site.files + ' files, ' + site['archive-bytes'] + ' bytes, SHA-256 ' + site['archive-sha256'];
+  });
+});
+$('download').addEventListener('click', () => {
+  call('publish.archive').then((archive) => {
+    if (!archive) return;
+    clear();
+    const raw = atob(String(archive).replace(/^blog-based-archive:/, ''));
+    const bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/x-tar' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'blog-based-site.tar';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  });
+});
+
+// Following.
+function showFollowed(reply) {
+  $('followed-heading').hidden = false;
+  $('followed-heading').textContent = reply.post.title + ' (v' + reply.post.version + ' of ' + reply.post.latest + ')';
+  $('followed-text').hidden = false;
+  $('followed-text').textContent = reply.post.text;
+  $('followed-note').textContent = reply.changed ? 'This version changed at the writer; you see the text as first kept.' : '';
+}
+
+function renderWriters(list) {
+  const ul = $('writers');
+  ul.replaceChildren();
+  $('no-writers').hidden = list.length > 0;
+  for (const writer of list) {
+    const li = document.createElement('li');
+    li.className = 'writer';
+    const head = document.createElement('strong');
+    head.textContent = writer.name + ' (' + writer.address + ')';
+    li.appendChild(head);
+    if (writer.waiting) {
+      const w = document.createElement('div');
+      w.textContent = 'Waiting for the first posts.';
+      li.appendChild(w);
+    }
+    if (writer.error) {
+      const e = document.createElement('div');
+      e.textContent = 'Error: ' + writer.error;
+      li.appendChild(e);
+    }
+    const posts = document.createElement('ul');
+    for (const post of writer.posts) {
+      const item = document.createElement('li');
+      const label = document.createElement('span');
+      label.textContent = post.title + ' (latest v' + post.version + ') ';
+      const pick = document.createElement('select');
+      pick.setAttribute('aria-label', 'Version of ' + post.title);
+      for (let n = 1; n <= post.version; n++) {
+        const option = document.createElement('option');
+        option.value = String(n);
+        option.textContent = 'v' + n;
+        if (n === post.version) option.selected = true;
+        pick.appendChild(option);
+      }
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.textContent = 'Read';
+      open.addEventListener('click', () => {
+        call('following.read', { writer: writer.id, id: post.id, version: Number(pick.value) }).then((reply) => { if (reply) { clear(); showFollowed(reply); } });
+      });
+      item.append(label, pick, open);
+      posts.appendChild(item);
+    }
+    li.appendChild(posts);
+    ul.appendChild(li);
+  }
+}
+const readWriters = () => call('following.writers').then((list) => { if (list) renderWriters(list); });
+
+$('follow').addEventListener('submit', (event) => {
+  event.preventDefault();
+  call('following.follow', { address: $('address').value }).then((writer) => {
+    if (!writer) return;
+    clear();
+    $('address').value = '';
+    readWriters();
+  });
+});
+$('check').addEventListener('click', async () => {
+  const note = $('check-note');
+  note.textContent = '';
+  const list = await call('following.writers');
+  if (!list) return;
+  const problems = [];
+  for (const writer of list) {
+    for (;;) {
+      const r = await call('following.refresh', { writer: writer.id });
+      if (!r) break;
+      if (r.error) { problems.push(writer.name + ': ' + r.error); break; }
+      if (!(r.remaining > 0 && r.kept > 0)) break;
+    }
+  }
+  note.textContent = problems.length ? 'Not all checked: ' + problems.join('; ') : 'Checked.';
+  readWriters();
+});
+
+watane.on((message) => { if (message.type === 'changed') { changed(); readBackend(); readWriters(); } });
 newPost();

@@ -9,6 +9,11 @@ window.__posts = { p1: ['# T\\n\\none\\n'] };
 let handler = null;
 let next = 2;
 window.__writes = [];
+window.__calls = [];
+window.__cur = { backend: null, name: '', address: null };
+window.__writers = [];
+window.__refreshes = [{ kept: 1, remaining: 1, error: null }, { kept: 1, remaining: 0, error: null }];
+window.__publishErr = null;
 window.watane = {
   call(fn, args) {
     const P = window.__posts;
@@ -24,6 +29,16 @@ window.watane = {
       (P[id] = P[id] || []).push(args.text);
       return Promise.resolve({ ok: sum(id) });
     }
+    window.__calls.push({ fn, args });
+    if (fn === 'publish.current') return Promise.resolve(window.__cur);
+    if (fn === 'publish.choose') { window.__cur = { backend: args.backend, name: args.name, address: 'https://x.test/' }; return Promise.resolve({ ok: {} }); }
+    if (fn === 'publish.publish') return Promise.resolve(window.__publishErr ? { err: window.__publishErr } : { ok: sum(args.id) });
+    if (fn === 'publish.site') return Promise.resolve({ ok: { files: 3, 'archive-sha256': 'abc123', 'archive-bytes': 5, steps: ['Step one', 'Step two'] } });
+    if (fn === 'publish.archive') return Promise.resolve({ ok: 'blog-based-archive:' + btoa('TARDATA') });
+    if (fn === 'following.follow') { const w = { id: 'w1', address: args.address, name: 'Alice', posts: [{ id: 'a1', title: '<img src=x onerror=window.__pwned=1>', version: 2 }], waiting: false, error: null }; window.__writers.push(w); return Promise.resolve({ ok: w }); }
+    if (fn === 'following.writers') return Promise.resolve(window.__writers);
+    if (fn === 'following.refresh') return Promise.resolve({ ok: window.__refreshes.shift() || { kept: 0, remaining: 0, error: null } });
+    if (fn === 'following.read') return Promise.resolve({ ok: { post: { id: args.id, version: args.version, latest: 2, title: '<img src=x onerror=window.__pwned=1>', text: '<b>body</b>' }, changed: args.version === 1 } });
     if (fn === 'posts.diff') return Promise.resolve({ ok: [] });
     return Promise.reject({ code: 'x', message: 'no ' + fn });
   },

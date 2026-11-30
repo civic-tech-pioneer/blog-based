@@ -17,3 +17,8 @@ textarea { display: block; width: 100%; box-sizing: border-box; font-family: ui-
 #diff div { padding: 0 .4em; }
 #diff .added { background: var(--add-bg); color: var(--add-fg); }
 #diff .removed { background: var(--del-bg); color: var(--del-fg); }
+section#publish, section#following { margin-top: 1.5rem; }
+input { margin-right: .5em; }
+#steps, #followed-text { white-space: pre-wrap; overflow-x: auto; }
+.writer { margin-bottom: 1rem; }
+.writer li button { width: auto; }
