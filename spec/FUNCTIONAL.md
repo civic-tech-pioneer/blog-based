@@ -82,8 +82,10 @@ agent describe what the product allows or enables.
   only adds posts and versions: a published version never changes and is never withdrawn by
   blog-based.
 - **F-PUB-5** blog-based holds no account, password or token of any backend. It prepares the
-  published versions for the writer's backend; the writer's own tools put them there: their watane
-  app for their channel (with their confirmation), their own git login or their agent for GitHub Pages.
+  published versions for the writer's backend; the writer's own tools put them there. Their own
+  channel needs a coding agent with watane-dev, a web host for the channel and the writer's own login
+  there, and their confirmation in their watane app; GitHub Pages needs their own git login or their
+  agent.
 - **F-PUB-6** blog-based shows the writer their address once they have chosen a backend.
 - **F-PUB-7** If a writer publishes before they have chosen a backend, blog-based refuses and says
   that a backend is needed.
@@ -102,8 +104,8 @@ agent describe what the product allows or enables.
   version of each of their published posts, from what it has kept.
 - **F-FOLLOW-6** When a follower picks a version of a followed post, blog-based shows its text as
   first kept, with its title.
-- **F-FOLLOW-7** If a backend later gives other text for a version blog-based has kept, blog-based
-  keeps the first text and says that the writer's version changed.
+- **F-FOLLOW-7** If the index of a backend later gives another SHA-256 for a version blog-based has
+  kept, blog-based keeps the first text and says that the writer's version changed.
 - **F-FOLLOW-8** If a writer's backend cannot be read, blog-based says why and keeps what it kept
   before.
 - **F-FOLLOW-9** A followed post is read only: no save of the follower changes it.
@@ -116,7 +118,8 @@ agent describe what the product allows or enables.
 - blog-based reaches the network only to read followed writers on GitHub, and only on a follower's
   request (F-FOLLOW-4).
 - A writer's new versions reach a follower who asks for new posts within minutes of being put on
-  her backend.
+  her backend: on GitHub Pages within minutes of the push; through her channel within about 10
+  minutes of the confirmed release, when watane updates her post pack without a question.
 
 ## Journeys
 
