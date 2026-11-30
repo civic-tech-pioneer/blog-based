@@ -259,10 +259,11 @@ blog-based/
 - Posts in the writer's order (oldest first); versions 1 to the highest published, each once, in
   order. `sha256` is the lowercase hex SHA-256 of the text file's bytes; the logic computes it in
   pure Rust, unit-tested against the FIPS 180-4 examples.
-- The text files end in `.txt` so that GitHub Pages serves them as they are (with `.nojekyll`,
-  S220): it renders `.md` files even without front matter.
+- The text files end in `.txt` so that GitHub Pages serves them as they are: they have no front
+  matter, so Jekyll copies them unchanged, while it renders `.md` files even without front matter.
 - A reader ignores files it does not know. The GitHub `site` also writes `blog-based/.gitattributes`
-  (`* -text`), so that git never converts the line ends of a text, and `.nojekyll` (5.8).
+  (`* -text -ident -filter -working-tree-encoding`), so that git never changes a text's bytes (5.8).
+  Nothing is written outside `blog-based/`.
 - A reader ignores fields it does not know; a later format that changes a meaning has another
   `format` number. A reader refuses: a `format` other than 1 (`<writer> publishes format <n>`), an
   id that is not `p` and a number from 1 to 4 294 967 295 (u32) without leading zeros, versions that
@@ -415,7 +416,7 @@ The pack's files, as `archive` holds them (5.11); every one is ASCII:
   `["watane:<key>"]`, or `[]` before the key is known.
 - `tests/published.json`, written with serde_json: one contract test with a step
   `{"deliver": "published.index", "args": {"writer": "watane:<key>"}, "returns": [<the entries>]}`
-  (`"returns": []` for 1.0.0). In a pack `published` is a subscription, and a contract test's `call`
+  (`"returns": []` for 1.0.0, whose `writer` may hold any value, since the key is not known yet). In a pack `published` is a subscription, and a contract test's `call`
   reaches only the mod's own exports (dev 8.1), so it delivers.
 
 The writer's steps, in order; `site` answers them as `steps`, with the ReleaseRef, the archive's
@@ -426,14 +427,16 @@ SHA-256 and the commands filled in; the agent chooses the folder:
    (never by retyping them), which check every file's SHA-256, and runs there
    `watane-dev add --release <R> --json` (which writes `deps.json`), `watane-dev test --json` and
    `watane-dev publish --push --no-source --json`; the writer confirms the release in the watane
-   app. `R` is the ReleaseRef of the blog-based release that first exports `published@0.2.0`: a mod
+   app. `R` is the ReleaseRef of the blog-based release that first defines `published@0.2.0`: a mod
    cannot read its own release, so it is a constant of the logic, set when that release is
    published (S220). `--no-source` pushes no source repository: the pack's only source is the
    published texts, which its package already holds.
 3. The publish result gives the writer key, in `release` (`<key>/blog-based-posts@1.0.0`), and the
    base: from `link` when it is not null, else from `push.site.raw`, so that a web host other than
    GitHub works too. When `link` is null, the writer sets the site URL in the watane app to
-   `raw` and the agent runs the publish again, as its `next` says (dev 10.4.1). The agent then calls
+   `raw` and the agent runs the publish again (dev 10.4.1). That rerun ends with
+   `publish.version_exists`, as expected; the agent reads `result.link` from it and never raises
+   the version, whatever its `next` says: a pack's version is always `site`'s. The agent then calls
    `choose(channel(some("watane:<key>@<base>")), <name>)`; now blog-based shows the address
    (F-PUB-6).
 4. After each later `publish`, `site` answers the pack at version `1.0.<t>` with every published
@@ -478,13 +481,18 @@ above 100 MiB; a writer who publishes often publishes several versions at once.
 
 Realises: F-PUB-1, F-PUB-5, F-FOLLOW-4, F-FOLLOW-8
 
-- Writer side: `archive` holds the files of 4.2 under `blog-based/`, `blog-based/.gitattributes`
-  (`* -text`) and `.nojekyll`; `site` answers as `steps`: write them by the commands of 5.11 into a
+- Writer side: `archive` holds the files of 4.2 under `blog-based/` and `blog-based/.gitattributes`
+  (`* -text -ident -filter -working-tree-encoding`), and nothing outside `blog-based/`; `site` answers as `steps`: write them by the commands of 5.11 into a
   clone of `<owner>/<repo>` at branch `<branch>`, with `blog-based/` at the branch's root whatever
   folder GitHub Pages serves, commit, and push with your own `git` or `gh` (watane W30); the
   repository must be public. The writer's agent, or the writer, does it. blog-based never runs git
-  and holds no token. The `.gitattributes` keeps `core.autocrlf` from changing a text's line ends
-  on commit.
+  and holds no token. The `.gitattributes` keeps `core.autocrlf`, `ident`, filters and encodings
+  from changing a text on commit. After the commit, the steps compare each committed blob with
+  `SHA256SUMS`, which catches every other cause (`.git/info/attributes`, `core.attributesFile`):
+  ```sh
+  mkdir "$t/c" && cut -c67- "$t/blog-based/SHA256SUMS" | while read -r p; do mkdir -p "$t/c/${p%/*}" \
+    && git cat-file -p "HEAD:$p" > "$t/c/$p" || exit 1; done && (cd "$t/c" && $sum -c --quiet ../blog-based/SHA256SUMS)
+  ```
 - Follower side: `refresh` GETs the index, then the texts of its batch (5.9) not kept yet, from
   `raw.githubusercontent.com` (4.2), the one host of the mod's network grant. A status other than 200
   for the index, an index above 4 MiB or a reader rule of the index that fails ends the read with the
@@ -531,8 +539,7 @@ Realises: F-PUB-6, F-FOLLOW-3, F-FOLLOW-5, F-FOLLOW-6, F-FOLLOW-7, F-FOLLOW-8
 The page shows the chosen backend and the address (`publish.current`), and a Publish action on a
 version. From `site` it shows the `steps` in order as one instruction to give the writer's coding
 agent; the instruction holds no file content, only the commands of 5.11 that fetch and check the
-files. A Download action saves `archive`, decoded, as `blog-based-site-<archive-sha256's first 12
-characters>.tar`, for a writer who pushes by hand or whose agent cannot reach the host; the steps
+files. A Download action saves `archive`, decoded, as `blog-based-site.tar`, the name the steps check, for a writer who pushes by hand or whose agent cannot reach the host; the steps
 then start from that file. No file content is offered to copy: a clipboard can change line ends. A
 Following view takes an address, lists the writers with their posts, reads a followed version
 read-only, shows `waiting`, `error` and `changed` in words, and, when the follower asks for new
@@ -549,8 +556,9 @@ an agent that retypes a file can change white space or Unicode normalisation, an
 change line ends. Any of these would make a follower skip the version for good (5.9).
 
 - `archive` answers `blog-based-archive:` and then, in base64 (RFC 4648, with padding), one POSIX
-  ustar archive: the files of the chosen backend (5.7, 5.8) in a fixed order, then `SHA256SUMS`, one
-  line `<lowercase hex SHA-256>  <path>` per file in the `shasum -a 256 -c` format. The prefix and
+  ustar archive of regular files only (no directory entries): the files of the chosen backend (5.7,
+  5.8) in a fixed order, then `blog-based/SHA256SUMS`, one line `<lowercase hex SHA-256>  <path>`
+  per file in the `shasum -a 256 -c` format, listing exactly the other files. The prefix and
   the base64 alphabet contain no character that JSON escapes, so the archive can be cut out of any
   JSON answer by its prefix alone.
 - `site` answers the number of files, the SHA-256 and the byte size of the decoded archive, and the
@@ -558,15 +566,24 @@ change line ends. Any of these would make a follower skip the version for good (
   a spike on both the preview and the installed app: the host's MCP endpoint with the agent's own
   token, or the page's `/call`):
   ```sh
+  { command -v shasum >/dev/null && sum="shasum -a 256" || sum=sha256sum; } &&
   curl -s <endpoint and the call of publish.archive> \
-    | grep -o 'blog-based-archive:[A-Za-z0-9+/=]*' | cut -d: -f2 | base64 -d > blog-based-site.tar
-  echo "<archive-sha256>  blog-based-site.tar" | shasum -a 256 -c
-  tar -xf blog-based-site.tar -C <folder>
-  (cd <folder> && shasum -a 256 -c SHA256SUMS && rm SHA256SUMS)
+    | grep -o 'blog-based-archive:[A-Za-z0-9+/=]*' | cut -d: -f2 | base64 -d > blog-based-site.tar &&
+  echo "<archive-sha256>  blog-based-site.tar" | $sum -c --quiet &&
+  test -z "$(tar -tvf blog-based-site.tar | grep -v '^-')" &&
+  test -z "$(tar -tf blog-based-site.tar | grep -vxE '<the backend's expected paths>')" &&
+  t=$(mktemp -d) && tar -xf blog-based-site.tar -C "$t" &&
+  (cd "$t" && $sum -c --quiet blog-based/SHA256SUMS && test "$(cut -c67- blog-based/SHA256SUMS | sort)" \
+    = "$(find . -type f ! -path ./blog-based/SHA256SUMS | cut -c3- | sort)" \
+    && cut -c67- blog-based/SHA256SUMS | tar -cf - -T -) | tar -xf - -C <absolute folder>
   ```
-  A failed check stops the steps and names the file that does not match; the writer runs the steps
-  again (a `publish` between `site` and `archive` also fails the first check). The tools are on
-  every macOS and Linux that runs watane-dev; S220's CI runs the steps on macOS and Linux.
+  The commands are joined with `&&`, so a failed check stops them; the archive is listed first and
+  refused unless it holds only regular files under the backend's expected paths, then extracted into
+  a fresh temporary folder, and only the files `SHA256SUMS` lists, exactly the extracted ones, move
+  into place after both checks pass. A failed check names the file that does not match; the writer
+  runs the steps again (a `publish` between `site` and `archive` also fails the first check).
+  `sha256sum` stands in where `shasum` is missing (minimal Fedora, RHEL, Alpine); S220's CI runs
+  the steps on macOS and Linux.
 - The writer who pushes by hand starts from the page's Download (5.10) with the same two checks.
 - C, the cap on what `site` delivers, is one byte size of `archive`'s answer, for both backends; a
   channel's `site.rs` grows by escaping (up to 5 times for control characters, 1 to 3 times for
@@ -578,7 +595,7 @@ change line ends. Any of these would make a follower skip the version for good (
   same bytes), and `regress_S219_archive_roundtrip` (acceptance: a `site` of 200 KB of texts, written
   by its steps on the preview, gives files whose SHA-256 each match `SHA256SUMS` and the index, and
   the GitHub `.gitattributes` keeps a CRLF text unchanged through a commit with
-  `core.autocrlf=true`).
+  `core.autocrlf=true`, and a text through a commit with `*.txt ident` in the root `.gitattributes`).
 
 ## 6. Security
 
@@ -632,6 +649,13 @@ Not protected:
   duplicate keys with conflicting entries, a spinning or oversized answer that fails `refresh` for
   all channel writers, or answering first for a version not yet kept: a first answer is kept. A
   second pack that claims a kept version only marks it changed.
+- `site`'s steps and `archive` run on the writer's machine with her rights; a blog-based build is
+  trusted as any program she runs. A hostile build's archive could write unlisted members (a git
+  hook, setuid files or device nodes); the steps' listing refuses anything but regular files under
+  the expected paths, and `SHA256SUMS` must list exactly the extracted files (review S219 R3.1).
+- the archive's SHA-256 comes from the same mod (`site`): the first check proves transport
+  integrity and that no publish came in between, not that the archive is authentic (review S219
+  R3.2).
 - a post pack, or a GitHub repository, can answer much or slowly; the read then fails within the
   fuel and time limits and keeps what was kept.
 - a followed writer, or a pack claiming one, can fill the follower's 256 MiB `quota_bytes` (host
