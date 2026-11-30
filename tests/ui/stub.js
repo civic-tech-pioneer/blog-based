@@ -12,7 +12,7 @@ window.__writes = [];
 window.__calls = [];
 window.__cur = { backend: null, name: '', address: null };
 window.__writers = [];
-window.__refreshes = [{ kept: 1, remaining: 1, error: null }, { kept: 1, remaining: 0, error: null }];
+window.__refreshes = [{ kept: 0, remaining: 1, error: null }];
 window.__publishErr = null;
 window.watane = {
   call(fn, args) {

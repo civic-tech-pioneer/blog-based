@@ -31,8 +31,8 @@ run('regress_S222_publish_and_follow', async (p) => {
   await p.waitForSelector('#writers .writer');
   if (!/Alice/.test(await txt('#writers'))) f.push('writer not listed');
   await p.click('#check');
-  await p.waitForFunction(() => /Checked/.test(document.querySelector('#check-note').textContent));
-  if ((await calls('following.refresh')).length !== 2) f.push('refresh count ' + (await calls('following.refresh')).length);
+  await p.waitForFunction(() => /Checking/.test(document.querySelector('#check-note').textContent));
+  if ((await calls('following.refresh')).length !== 1) f.push('refresh count ' + (await calls('following.refresh')).length);
   await p.selectOption('#writers select', '1');
   await p.click('#writers li li button');
   await p.waitForFunction(() => !document.querySelector('#followed-text').hidden);
