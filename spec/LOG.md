@@ -3,6 +3,20 @@
 Append-only, newest first. A record: it explains why the documents say what they say, and is never
 cited as a rule.
 
+## 2026-11-30: upkeep after S222 (S224)
+
+The polish of S222's review (civic-tech-pioneer/blog-based#20), filed as issues #21 to #29, and #14.
+
+- TECHNICAL 4.1, 5.9, 6 B1 changed: a writer's kept `error` holds at most 300 characters (#29);
+  B1 names 5.9's per-call write limits (#28)
+- TECHNICAL 5.8 changed: a Tests line for the offline reader (#28)
+- TECHNICAL 5.10, 6 B2 changed: a writer is shown by address, the name apart as her claim (#29);
+  the Check note's three texts (#23)
+- TECHNICAL 5.11 changed: the shells named (not fish or csh), `${DIR:?}` in steps 2 and 4, step 4's
+  per-path commit check, the stale Download wording, and the Tests line (#21, #22, #24 to #27)
+- decided by the build team inside the sketch: the note "calls themselves “<name>”" and the 300
+  character cap
+
 ## 2026-11-30: publish design, review round 3 (S219 r3)
 
 Review round 3 of civic-tech-pioneer/blog-based#15 and the deputy's rulings on it.
