@@ -4,3 +4,4 @@ logic/target/
 factory/runs/
 .claude/worktrees/
 logic/Cargo.lock
+tests/ui/node_modules/

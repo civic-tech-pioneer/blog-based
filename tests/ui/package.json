@@ -1,0 +1,8 @@
+{
+  "name": "blog-based-ui-tests",
+  "private": true,
+  "description": "The page's regression tests (tests/ui/run.sh); CI installs this Playwright.",
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

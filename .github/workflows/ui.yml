@@ -1,0 +1,34 @@
+# The page's regression tests (tests/ui/run.sh) on a clean runner, for every pull request to main
+# and every push to main. The project's own workflow (factory-ci.yml is the factory's, synced):
+# .claude/factory/README.md, "Nothing runs on the Mac".
+name: ui
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Playwright and Chromium, as pinned in tests/ui/package-lock.json
+        working-directory: tests/ui
+        run: |
+          npm ci --ignore-scripts
+          npx --no-install playwright install --with-deps chromium
+      - name: page tests
+        run: tests/ui/run.sh
