@@ -37,7 +37,7 @@ boundaries = ""
 # reviewer = "claude"
 
 # The spec documents, once spec-adopt has run (skills/spec-change/references/links.md). With it, spec-lint
-# fails the gate on an error; without it, it reads `spec` above and its findings are warnings. levels: the project's VISION, FUNCTIONAL and
+# fails the gate on an error; without it, spec-lint finds the project not adopted and its findings are warnings. levels: the project's VISION, FUNCTIONAL and
 # TECHNICAL, highest first. subsystems: folders that each hold the three; leave it out for a flat project.
 
 [agents]

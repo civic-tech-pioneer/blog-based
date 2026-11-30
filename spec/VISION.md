@@ -40,7 +40,7 @@ and combined separately. And people now write specifications for agents as much 
 
 - **VB1** A post has "no schema and no special syntax": it is loosely structured text that people
   and agents both write and read.
-- **VB2** "Posts are not mapped one to one onto mods." One collection may hold many posts, and a post
+- **VB2** "Posts are not mapped one to one onto mods." One mod may hold many posts, and a post
   may describe one mod, many mods, or none.
 
 ## Order of work
