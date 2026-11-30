@@ -239,7 +239,7 @@ Realises: F-PUB-1, F-PUB-2, F-FOLLOW-4, F-FOLLOW-7, F-KEEP-1
 | `publish/settings` | JSON `{"backend": {"channel": "<link>" \| null} \| {"github": {"owner", "repo", "branch"}}, "name": "<name>"}`; absent: no backend |
 | `published/<id>` | JSON number: the highest published version of post `<id>`; it only grows |
 | `writers` | JSON array of writer ids (4.2), in the order followed |
-| `writer/<k>` | JSON `{"address", "name", "posts": [{"id", "latest", "title"}], "error": <text or null>, "changed": [["<id>", <n>], ...]}` for the k-th writer of `writers`, from 1; `title` is that of the latest kept version as kept; `error` names at most the first 10 skipped versions and counts the rest |
+| `writer/<k>` | JSON `{"address", "name", "posts": [{"id", "latest", "title"}], "error": <text or null>, "changed": [["<id>", <n>], ...]}` for the k-th writer of `writers`, from 1; `title` is that of the latest kept version as kept; `error` names at most the first 10 skipped versions and counts the rest, and holds at most 300 characters (cut with `…`; S224, #29) |
 | `writer/<k>/index` | the last index read from the backend that passed 4.2's reader rules, as JSON; written only when it differs from the one kept |
 | `writer/<k>/<id>/<n>` | the UTF-8 text of version n of the writer's post, as first kept; never rewritten |
 | `writer/<k>/<id>/<n>/sha256` | the lowercase hex SHA-256 of that text |
@@ -520,6 +520,10 @@ Realises: F-PUB-1, F-PUB-5, F-FOLLOW-4, F-FOLLOW-8
   cannot be granted; the raw host reads the same branch.
 - `raw.githubusercontent.com` caches for some minutes: a new version reaches a follower who asks
   within minutes of the push (FUNCTIONAL, Quality).
+- Tests: the reader is tested offline in `follow.rs`'s unit tests: `kv::start_get` is stubbed under
+  `cfg(test)` and the tests drive `stream-sink` (`items`, `ended`) with recorded answers (status,
+  chunks, outcomes). The live read through `raw.githubusercontent.com` is `tests/journey/bob.sh`, on
+  macOS in `delivery.yml`.
 
 ### 5.9 Following
 
@@ -538,7 +542,8 @@ Realises: F-FOLLOW-*
   each text's `ended` keeps it when its SHA-256 is the index's, then starts the next. A text that
   does not match is skipped and named, and the read goes on (4.2). When nothing is queued or in
   flight, the read ends: `error` names the skipped versions (at most 10, the rest counted), or is
-  none.
+  none. Every `error` kept for a writer holds at most 300 characters, cut with `…`, since a hostile
+  index's rule or parse message can copy much of its text (S224, #29).
 - Each call stays within watane's limits (host 6.2) by construction: an `items` call writes at
   most one batch of the host (1 MiB); the index's `ended` writes the index (at most 4 MiB) and
   `writer/<k>` (at most 5 MiB); a text's `ended` writes one text (at most 4 MiB) with its hash and
@@ -573,7 +578,10 @@ then start from that file. No file content is offered to copy: a clipboard can c
 Following view takes an address, lists the writers with their posts, reads a followed version
 read-only, shows `waiting`, `error` and `changed` in words, and, when the follower asks for new
 posts, calls `refresh` and shows the writers again on each `changed` message (5.9). Every followed
-text, name and title is set as text, never as HTML.
+text, name and title is set as text, never as HTML. A writer is shown by her address, in its own
+element; the name is shown apart from it as her claim ("calls themselves “<name>”"), since a name can
+imitate an address (S224, #29). The Check action says "No writers to check." with none followed,
+"Could not check: …" (by address) when a `refresh` errs, or "Checking…" until the next `changed`.
 
 ### 5.11 Delivering the files
 
@@ -603,8 +611,10 @@ change line ends. Any of these would make a follower skip the version for good (
   answers one JSON value, of which `grep -o ... | head -n 1` takes the one match. The MCP endpoint
   needs an `initialize` session and the agent's token first, and agents cut its tool results; it is
   not used. A `/call` request body is at most 1 MiB (host 4); its answer is not bounded by that.
-- Steps 2 and 4 are POSIX `sh` scripts run as `sh -c '<script>' sh "${PAGE:-}" "$DIR" "${SITE_TAR:-}"`
-  (step 4: `sh "$DIR"`), so the agent's
+- The command lines run under `sh`, `bash`, `zsh` or another POSIX shell; not under fish or csh,
+  which do not parse `${VAR:-}`, `${VAR:?}` or `{ ...; }` (step 1 says so; review S222 P2.5).
+- Steps 2 and 4 are POSIX `sh` scripts run as `sh -c '<script>' sh "${PAGE:-}" "${DIR:?DIR is empty: set it to the clone}" "${SITE_TAR:-}"`
+  (step 4: `sh "${DIR:?set DIR to the clone}"`), so an unset `DIR` stops before the script, and the agent's
   shell (zsh on macOS) never splits or expands them (S219 P4.1); they hold no single quote, and each
   is self-contained: it defines its own `sum` (`shasum -a 256`, or `sha256sum` where shasum is
   missing: minimal Fedora, RHEL, Alpine) and `b64d` (`base64 -d`, or `-D` on macOS before 13,
@@ -621,9 +631,12 @@ change line ends. Any of these would make a follower skip the version for good (
   the clone would make `cp` write outside it (B4; review S222 F1.1); only then copy the listed
   files and `SHA256SUMS` into `$DIR/blog-based`. No check ends in a pipe into `tar`, and each writes
   its output to stderr (P4.3). Step 4 runs before the push (P4.2): it reads every file that the
-  committed `SHA256SUMS` lists back from the commit with `git cat-file`, checks them, and checks that
+  committed `SHA256SUMS` lists back from the commit with `git cat-file` (a listed path missing from
+  the commit, e.g. git-ignored, is `<path> is not committed: do not push`), checks them, and checks that
   the committed `SHA256SUMS` is the one written. A failed check says what does not match and stops;
-  the writer runs the steps again (a `publish` between `site` and `archive` fails the first check).
+  the writer runs the steps again (a `publish` between `site` and `archive` fails the first check;
+  its message also says to download `blog-based-site.tar` again, since an older Download given as
+  `SITE_TAR` wins over `PAGE`).
 - The writer who pushes by hand starts from the page's Download (5.10): with `SITE_TAR` set to the
   saved `blog-based-site.tar`, step 2 runs the same SHA-256, listing, path, `SHA256SUMS` and link
   checks on that file and needs no `PAGE` (review S222 F1.2).
@@ -642,8 +655,14 @@ change line ends. Any of these would make a follower skip the version for good (
   against a preview, and on Linux and Alpine (busybox, no shasum) against recorded answers
   (`tests/delivery/serve.py`). `tests/delivery/regress_S222_step2_refuses.sh` (the Download as
   `SITE_TAR`, a changed Download, an empty `DIR` or `PAGE`, a page that cannot be reached, a link or
-  a path of the wrong kind under `blog-based/`) and `adv_S222_symlink_in_clone.sh` (B4) run step 2
-  on the recorded answers, on Linux. `regress_S219_site_rs_ascii` belongs to the channel slice.
+  a path of the wrong kind under `blog-based/`, the clone's `blog-based` itself a link) and
+  `adv_S222_symlink_in_clone.sh` (B4; it requires step 2's refusal message, so it cannot pass
+  without testing) run step 2 on the recorded answers, under sh, zsh and bash on macOS and under sh
+  and bash on Linux and Alpine. The unit test `regress_s224_recorded_site_is_steps` checks that the
+  recorded `site` answer equals `steps()`, so Linux and Alpine never replay stale steps; its copy
+  `logic/src/recorded_site.rs` (the build copies only `logic/`) is re-recorded with it by `run.sh`
+  (`RECORD=`), and `run.sh` (`RECORDED=`) refuses a stale copy. `regress_S219_site_rs_ascii` belongs
+  to the channel slice.
 
 ## 6. Security
 
@@ -662,8 +681,8 @@ named here gets the adversary):
 
 | Id | Boundary | Attacker | Holds it | Files |
 |---|---|---|---|---|
-| B1 | untrusted network content into state: what a GitHub repository (or GitHub) answers becomes kept versions only through 4.2's reader rules, the 4 MiB body cap, the SHA-256 of each text, and keep-first | a followed writer, anyone who can push to her repository, or GitHub | `items` caps a body at 4 MiB and cancels the stream; `index_ended` writes nothing of an index that fails the rules; `keep` writes a version once | `logic/src/follow.rs`, `logic/src/format.rs`, `logic/src/kv.rs` |
-| B2 | followed text, names and titles into the page: shown as text, never as HTML | the same | `textContent` only | `ui/app.js`, `ui/index.html` |
+| B1 | untrusted network content into state: what a GitHub repository (or GitHub) answers becomes kept versions only through 4.2's reader rules, the 4 MiB body cap, the SHA-256 of each text, and keep-first | a followed writer, anyone who can push to her repository, or GitHub | `items` caps a body at 4 MiB and cancels the stream; `index_ended` writes nothing of an index that fails the rules; `keep` writes a version once; each call's writes stay within 5.9's per-call limits (an `items` call at most one 1 MiB batch; an index's `ended` the index, at most 4 MiB, and `writer/<k>`, at most 5 MiB; a text's `ended` one text of at most 4 MiB with its hash and title); a kept `error` is capped at 300 characters | `logic/src/follow.rs`, `logic/src/format.rs`, `logic/src/kv.rs` |
+| B2 | followed text, names and titles into the page: shown as text, never as HTML | the same | `textContent` only; a writer shown by address, the name apart as her claim | `ui/app.js`, `ui/index.html` |
 | B3 | what leaves the machine: `site` and `archive` hold only published versions (F-PUB-3); requests go only to `raw.githubusercontent.com` (the grant), at URLs built from a parsed address and ids and versions that passed 4.2's rules | a caller of the mod, a hostile index (ids and versions in URLs) | `collect` reads versions 1 to `published/<id>`; `raw_url` from a parsed `Repo`; the host refuses other hosts | `logic/src/publish.rs`, `logic/src/format.rs`, `logic/src/follow.rs`, `mod.toml`, `wit/world.wit` |
 | B4 | the steps run on the writer's machine with her rights: they write only `blog-based/` files that pass both checks, and nothing else | a changed archive between `site` and the fetch, or a hostile build's archive | the listing, path and `SHA256SUMS` checks of 5.11, and no link or path of another kind where step 2 writes, before any write; scripts quoted for any shell | `logic/src/publish.rs`, `logic/src/codec.rs`, `tests/delivery/` |
 
