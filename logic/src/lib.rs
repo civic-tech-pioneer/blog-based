@@ -1,4 +1,4 @@
-//! Posts and their versions, stored as JSON and text in the private state of the mod.
+//! Posts and their versions in the private state of the mod (TECHNICAL 4), titles and line differences (TECHNICAL 5).
 wit_bindgen::generate!({ path: "../wit", world: "blog-based", generate_all });
 
 use exports::mods::blog_based::posts::{Change, Guest, Line, Post, Summary};
