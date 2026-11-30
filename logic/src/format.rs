@@ -392,4 +392,22 @@ mod tests {
             "https://raw.githubusercontent.com/O/r/a/b/blog-based/index.json"
         );
     }
+
+    #[test]
+    fn p1_1_rule_bounds() {
+        let ok = |o: &str, r: &str, b: &str| check_repository(&repo(o, r, b)).is_ok();
+        let (a39, a40, a100, a101) = ("a".repeat(39), "a".repeat(40), "a".repeat(100), "a".repeat(101));
+        assert!(ok(&a39, "r", "main") && !ok(&a40, "r", "main"));
+        assert!(ok("o", &a100, "main") && !ok("o", &a101, "main"));
+        assert!(ok("o", "r", &a100) && !ok("o", "r", &a101));
+        assert_eq!(read_with(|v| v["posts"][0]["versions"][0]["sha256"] = SHA.to_uppercase().into()), "w: bad sha256 for p2 version 1");
+        let posts = |n: usize| (1..=n).map(|i| serde_json::json!({"id": format!("p{i}"), "versions": []})).collect::<Vec<_>>();
+        let at = serde_json::json!({"format": 1, "writer": "x", "name": "n", "posts": posts(MAX_POSTS)});
+        assert_eq!(read_index("w", at.to_string().as_bytes()).unwrap().posts.len(), MAX_POSTS);
+        let mut json = write_index(&index());
+        json.resize(MAX_BYTES, b' ');
+        assert_eq!(read_index("w", &json).unwrap(), index());
+        json.push(b' ');
+        assert_eq!(read_index("w", &json).unwrap_err(), "w: index.json is above 4 MiB");
+    }
 }
