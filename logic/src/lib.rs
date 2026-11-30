@@ -2,11 +2,14 @@
 wit_bindgen::generate!({ path: "../wit", world: "blog-based", generate_all });
 
 mod codec;
+mod follow;
 mod format;
+mod kv;
+mod publish;
 
 use exports::mods::blog_based::posts::{Change, Guest, Line, Post, Summary};
+use kv::{get_json, put_json};
 use serde::{Deserialize, Serialize};
-use watane::host::state;
 
 /// Above this product of line counts the middle of a diff is not compared.
 const DIFF_CAP: usize = 1_000_000;
@@ -14,9 +17,9 @@ const DIFF_CAP: usize = 1_000_000;
 struct Mod;
 
 #[derive(Serialize, Deserialize)]
-struct Meta {
-    latest: u32,
-    title: String,
+pub(crate) struct Meta {
+    pub latest: u32,
+    pub title: String,
 }
 
 impl Guest for Mod {
@@ -80,33 +83,25 @@ impl Guest for Mod {
 
 export!(Mod);
 
-fn get_json<T: serde::de::DeserializeOwned>(key: &str) -> Option<T> {
-    serde_json::from_slice(&state::get(key)?).ok()
-}
-
-fn put_json<T: Serialize>(key: &str, value: &T) {
-    state::put(key, &serde_json::to_vec(value).expect("state values encode"));
-}
-
-fn ids() -> Vec<String> {
+pub(crate) fn ids() -> Vec<String> {
     get_json("posts").unwrap_or_default()
 }
 
-fn meta(id: &str) -> Option<Meta> {
+pub(crate) fn meta(id: &str) -> Option<Meta> {
     get_json(&format!("post/{id}"))
 }
 
-fn text(id: &str, version: u32) -> Option<String> {
-    String::from_utf8(state::get(&format!("post/{id}/{version}"))?).ok()
+pub(crate) fn text(id: &str, version: u32) -> Option<String> {
+    String::from_utf8(kv::get(&format!("post/{id}/{version}"))?).ok()
 }
 
 fn save(id: &str, version: u32, title: &str, text: &str) {
-    state::put(&format!("post/{id}/{version}"), text.as_bytes());
+    kv::put(&format!("post/{id}/{version}"), text.as_bytes());
     put_json(&format!("post/{id}"), &Meta { latest: version, title: title.to_string() });
 }
 
 /// The first line with words in it, without its leading `#` marks; `Untitled` when none.
-fn title(text: &str) -> String {
+pub(crate) fn title(text: &str) -> String {
     text.lines()
         .map(|l| l.trim().trim_start_matches('#').trim())
         .find(|l| !l.is_empty())
@@ -246,3 +241,4 @@ mod tests {
         assert_eq!(title(""), "Untitled");
     }
 }
+
