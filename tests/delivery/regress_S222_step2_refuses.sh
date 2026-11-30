@@ -40,9 +40,10 @@ fresh; ! step2 "http://127.0.0.1:9" "$w/repo" "" || fail "a page that cannot be 
 grep -q "cannot reach the page at http://127.0.0.1:9" "$w/err" || fail "a page that cannot be reached is not named"
 
 # A link or a path of the wrong kind anywhere step 2 would write: nothing is written.
-for case in posts-link file-link index-folder posts-file; do
+for case in top-link posts-link file-link index-folder posts-file; do
   fresh; mkdir -p "$w/repo/blog-based"
   case $case in
+    top-link) rmdir "$w/repo/blog-based"; ln -s "$w/outside" "$w/repo/blog-based";;
     posts-link) ln -s "$w/outside" "$w/repo/blog-based/posts";;
     file-link) mkdir -p "$w/repo/blog-based/posts/p1"; ln -s "$w/outside/x" "$w/repo/blog-based/posts/p1/1.txt";;
     index-folder) mkdir "$w/repo/blog-based/index.json";;
