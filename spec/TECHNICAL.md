@@ -651,7 +651,11 @@ change line ends. Any of these would make a follower skip the version for good (
   lines, a text that starts with `---`, combining and direction characters, published on a preview
   and written by steps 2 to 4 under sh, zsh and bash into a repository with `core.autocrlf=true` and
   `*.txt ident` in its root `.gitattributes`; every committed file matches `SHA256SUMS`, the CRLF
-  text keeps its CRs, nothing else is left). `.github/workflows/delivery.yml` runs it on macOS
+  text keeps its CRs, nothing else is left; an oracle apart from the mod: each committed text equals
+  the text the test wrote and each index `sha256` is its own hashlib SHA-256, the `---` text and a
+  `$Id$` line included; a clone whose `.git/info/attributes` renormalises is refused by step 4, a
+  changed Download by step 2; the steps' temporary folders are removed; a `base64` that only takes
+  `-D` still works). `.github/workflows/delivery.yml` runs it on macOS
   against a preview, and on Linux and Alpine (busybox, no shasum) against recorded answers
   (`tests/delivery/serve.py`). `tests/delivery/regress_S222_step2_refuses.sh` (the Download as
   `SITE_TAR`, a changed Download, an empty `DIR` or `PAGE`, a page that cannot be reached, a link or
