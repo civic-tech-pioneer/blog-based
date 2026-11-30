@@ -1,0 +1,28 @@
+{"steps": [
+  {"call": "posts.list", "returns": []},
+  {"call": "posts.write", "args": {"id": null, "text": "   \n "}, "returns": {"err": "a post needs text"}},
+  {"call": "posts.write", "args": {"id": null, "text": "# Hello\n\nFirst."},
+   "returns": {"ok": {"id": "p1", "title": "Hello", "version": 1}}},
+  {"call": "posts.list", "returns": [{"id": "p1", "title": "Hello", "version": 1}]},
+  {"call": "posts.write", "args": {"id": "p1", "text": "# Hello\n\nSecond."},
+   "returns": {"ok": {"id": "p1", "title": "Hello", "version": 2}}},
+  {"call": "posts.read", "args": {"id": "p1", "version": 1},
+   "returns": {"ok": {"id": "p1", "version": 1, "latest": 2, "title": "Hello", "text": "# Hello\n\nFirst."}}},
+  {"call": "posts.read", "args": {"id": "p1", "version": null},
+   "returns": {"ok": {"id": "p1", "version": 2, "latest": 2, "title": "Hello", "text": "# Hello\n\nSecond."}}},
+  {"call": "posts.write", "args": {"id": "p1", "text": "# Hello\n\nSecond."},
+   "returns": {"ok": {"id": "p1", "title": "Hello", "version": 2}}},
+  {"call": "posts.read", "args": {"id": "p1", "version": 3}, "returns": {"err": "post p1 has no version 3"}},
+  {"call": "posts.write", "args": {"id": null, "text": "Other"},
+   "returns": {"ok": {"id": "p2", "title": "Other", "version": 1}}},
+  {"call": "posts.list", "returns": [
+    {"id": "p1", "title": "Hello", "version": 2},
+    {"id": "p2", "title": "Other", "version": 1}]},
+  {"call": "posts.read", "args": {"id": "p9", "version": null}, "returns": {"err": "no post p9"}},
+  {"call": "posts.write", "args": {"id": "p9", "text": "x"}, "returns": {"err": "no post p9"}},
+  {"call": "posts.diff", "args": {"id": "p9", "from": 1, "to": 2}, "returns": {"err": "no post p9"}},
+  {"call": "posts.diff", "args": {"id": "p1", "from": 1, "to": 5}, "returns": {"err": "post p1 has no version 5"}},
+  {"call": "posts.diff", "args": {"id": "p1", "from": 1, "to": 2}, "returns": {"ok": [
+    {"change": "same", "text": "# Hello"}, {"change": "same", "text": ""},
+    {"change": "removed", "text": "First."}, {"change": "added", "text": "Second."}]}}
+]}

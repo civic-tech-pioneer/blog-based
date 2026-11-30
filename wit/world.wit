@@ -1,22 +1,25 @@
 package mods:blog-based@0.1.0;
 
-/// The calls of this mod. Its page, agents and other mods call them.
-interface api {
-  /// Adds one to the count and returns the new count.
-  add: func() -> u32;
-  /// Returns the count.
-  get: func() -> u32;
-}
+interface posts {
+  /// A post as listed: its id, and the title and number of its latest version.
+  record summary { id: string, title: string, version: u32 }
+  /// One version of a post. `latest` is the number of the post's newest version.
+  record post { id: string, version: u32, latest: u32, title: string, text: string }
+  enum change { same, added, removed }
+  /// One line of a difference.
+  record line { change: change, text: string }
 
-/// The events of this mod. Another mod receives them when it exports
-/// this interface and the participant grants it.
-interface changes {
-  /// The count changed.
-  counted: func(count: u32);
+  /// Every post, oldest first.
+  %list: func() -> list<summary>;
+  /// A post at a version; its latest version when version is none.
+  read: func(id: string, version: option<u32>) -> result<post, string>;
+  /// Saves text as a new version of post id, or as version 1 of a new post when id is none.
+  write: func(id: option<string>, text: string) -> result<summary, string>;
+  /// The lines of version `from` against version `to`, in order.
+  diff: func(id: string, %from: u32, to: u32) -> result<list<line>, string>;
 }
 
 world blog-based {
   import watane:host/state@0.1.0;
-  import changes;
-  export api;
+  export posts;
 }
