@@ -417,4 +417,10 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn regress_s222_steps_start_from_the_download() {
+        let steps = steps(&Repo { owner: "o".into(), repo: "r".into(), branch: "main".into() }, &"0".repeat(64));
+        assert!(steps.iter().any(|s| s.contains("blog-based-site.tar")), "no step starts from the Download: {steps:#?}");
+    }
 }
