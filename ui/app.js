@@ -298,16 +298,13 @@ $('check').addEventListener('click', async () => {
   note.textContent = '';
   const list = await call('following.writers');
   if (!list) return;
+  // refresh starts the read and answers at once (TECHNICAL 5.9); new versions come with `changed`.
   const problems = [];
   for (const writer of list) {
-    for (;;) {
-      const r = await call('following.refresh', { writer: writer.id });
-      if (!r) break;
-      if (r.error) { problems.push(writer.name + ': ' + r.error); break; }
-      if (!(r.remaining > 0 && r.kept > 0)) break;
-    }
+    const r = await call('following.refresh', { writer: writer.id });
+    if (r && r.error) problems.push(writer.name + ': ' + r.error);
   }
-  note.textContent = problems.length ? 'Not all checked: ' + problems.join('; ') : 'Checked.';
+  note.textContent = problems.length ? 'Not all asked: ' + problems.join('; ') : 'Checking… new posts show as they arrive.';
   readWriters();
 });
 
