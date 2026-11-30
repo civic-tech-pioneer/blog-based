@@ -209,10 +209,14 @@ pub(crate) fn read_index(writer: &str, json: &[u8]) -> Result<Index, String> {
     if let Err(rule) = text_rule(&index.name, 64) {
         return fail(format!("the name breaks watane's text rules: {rule}"));
     }
+    let mut seen = std::collections::BTreeSet::new();
     for post in &index.posts {
         let id = &post.id;
         if !check_id(id) {
             return fail(format!("bad post id {id}"));
+        }
+        if !seen.insert(id.as_str()) {
+            return fail(format!("post {id} appears twice"));
         }
         if post.versions.iter().enumerate().any(|(i, v)| v.version as usize != i + 1) {
             return fail(format!("post {id} versions are not 1 to n"));
@@ -343,6 +347,20 @@ mod tests {
         let many = serde_json::json!({"format":1,"writer":"x","name":"n",
             "posts": (1..=MAX_POSTS + 1).map(|i| serde_json::json!({"id": format!("p{i}"), "versions": []})).collect::<Vec<_>>()});
         assert_eq!(read_index("w", many.to_string().as_bytes()).unwrap_err(), "w: more than 10 000 posts");
+    }
+
+    #[test]
+    fn ac3_a_post_twice_is_refused() {
+        let mut v: serde_json::Value = serde_json::from_slice(&write_index(&Index {
+            format: 1,
+            writer: "w".into(),
+            name: "n".into(),
+            posts: vec![IndexPost { id: "p1".into(), versions: vec![] }],
+        }))
+        .unwrap();
+        let p = v["posts"][0].clone();
+        v["posts"].as_array_mut().unwrap().push(p);
+        assert_eq!(read_index("w", &serde_json::to_vec(&v).unwrap()).unwrap_err(), "w: post p1 appears twice");
     }
 
     #[test]
