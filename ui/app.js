@@ -310,7 +310,8 @@ $('check').addEventListener('click', async () => {
   const problems = [];
   for (const writer of list) {
     const r = await call('following.refresh', { writer: writer.id });
-    if (r && r.error) problems.push(writer.name + ': ' + r.error);
+    // Named by the address, never the claimed name (#29); most errors already start with it.
+    if (r && r.error) problems.push(r.error.startsWith(writer.address) ? r.error : writer.address + ': ' + r.error);
   }
   if (problems.length) note.textContent = 'Could not check: ' + problems.join('; ');
   else { note.textContent = 'Checking… new posts show as they arrive.'; checkNote = true; }
