@@ -6,6 +6,8 @@ mod follow;
 mod format;
 mod kv;
 mod publish;
+#[cfg(test)]
+mod recorded_site;
 
 use exports::mods::blog_based::posts::{Change, Guest, Line, Post, Summary};
 use kv::{get_json, put_json};

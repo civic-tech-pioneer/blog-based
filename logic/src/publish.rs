@@ -239,7 +239,7 @@ if [ -n "$F" ]; then cp "$F" "$t/site.tar"; else
 test -n "$P" || {{ echo "PAGE is empty: set it to the page origin, or SITE_TAR to the downloaded blog-based-site.tar" >&2; exit 1; }}
 curl -sf -X POST "$P/call" -H "Origin: $P" -H "Content-Type: application/json" -d "{{\"fn\":\"publish.archive\",\"args\":null}}" > "$t/answer" || {{ echo "cannot reach the page at $P" >&2; exit 1; }}
 grep -o "blog-based-archive:[A-Za-z0-9+/=]*" "$t/answer" | head -n 1 | cut -d: -f2 | b64d > "$t/site.tar"; fi
-echo "{archive_sha256}  $t/site.tar" | sum -c >&2 || {{ echo "the archive does not match site: run the steps again" >&2; exit 1; }}
+echo "{archive_sha256}  $t/site.tar" | sum -c >&2 || {{ echo "the archive does not match site: run the steps again, or download blog-based-site.tar again" >&2; exit 1; }}
 tar -tvf "$t/site.tar" > "$t/list"; test -s "$t/list"
 if grep -v "^-" "$t/list" >&2; then echo "the archive holds more than regular files" >&2; exit 1; fi
 tar -tf "$t/site.tar" > "$t/names"
@@ -261,18 +261,18 @@ test -n "$D" || {{ echo "DIR is empty: set it to the clone" >&2; exit 1; }}
 t=$(mktemp -d); trap "rm -rf \"$t\"" EXIT; cd "$D"
 git cat-file -p HEAD:blog-based/SHA256SUMS > "$t/sums"
 cut -c67- "$t/sums" > "$t/paths"
-while read -r p; do mkdir -p "$t/c/${{p%/*}}"; git cat-file -p "HEAD:$p" > "$t/c/$p"; done < "$t/paths"
+while read -r p; do git cat-file -e "HEAD:$p" 2>/dev/null || {{ echo "$p is not committed: do not push" >&2; exit 1; }}; mkdir -p "$t/c/${{p%/*}}"; git cat-file -p "HEAD:$p" > "$t/c/$p"; done < "$t/paths"
 (cd "$t/c" && sum -c "$t/sums" >&2) || {{ echo "a committed file differs from SHA256SUMS: do not push" >&2; exit 1; }}
 cmp -s "$t/sums" blog-based/SHA256SUMS || {{ echo "the committed SHA256SUMS is not the one written: do not push" >&2; exit 1; }}
 echo "the commit holds the files byte for byte" >&2"#
     );
     vec![
         format!(
-            "Set PAGE to this mod's page origin without the trailing / (preview: result.pages[0].url of `watane-dev serve --json`; app: the page's address), and DIR to the absolute path of a clone of https://github.com/{owner}/{name} checked out at branch {branch}. The repository must be public. A writer who saved blog-based-site.tar with the page's Download sets SITE_TAR to its absolute path instead of PAGE: step 2 then starts from that file, with the same checks. Each later step is one line of prose, then the command to run exactly as it is, under any shell."
+            "Set PAGE to this mod's page origin without the trailing / (preview: result.pages[0].url of `watane-dev serve --json`; app: the page's address), and DIR to the absolute path of a clone of https://github.com/{owner}/{name} checked out at branch {branch}. The repository must be public. A writer who saved blog-based-site.tar with the page's Download sets SITE_TAR to its absolute path instead of PAGE: step 2 then starts from that file, with the same checks. Each later step is one line of prose, then the command to run exactly as it is, under sh, bash, zsh or another POSIX shell, not fish or csh."
         ),
-        format!("Fetch and check the files, and write them into $DIR/blog-based:\nsh -c '{fetch}' sh \"${{PAGE:-}}\" \"$DIR\" \"${{SITE_TAR:-}}\""),
+        format!("Fetch and check the files, and write them into $DIR/blog-based:\nsh -c '{fetch}' sh \"${{PAGE:-}}\" \"${{DIR:?DIR is empty: set it to the clone}}\" \"${{SITE_TAR:-}}\""),
         format!("Commit them, unless nothing changed:\ngit -C \"${{DIR:?set DIR to the clone}}\" add blog-based && {{ git -C \"$DIR\" diff --cached --quiet || git -C \"$DIR\" commit -q -m \"blog-based: publish\"; }}"),
-        format!("Check the commit before you push:\nsh -c '{compare}' sh \"$DIR\""),
+        format!("Check the commit before you push:\nsh -c '{compare}' sh \"${{DIR:?set DIR to the clone}}\""),
         format!("Push with your own git login:\ngit -C \"${{DIR:?set DIR to the clone}}\" push origin HEAD:{branch}"),
     ]
 }
@@ -429,6 +429,16 @@ mod tests {
     fn regress_s222_steps_start_from_the_download() {
         let steps = steps(&Repo { owner: "o".into(), repo: "r".into(), branch: "main".into() }, &"0".repeat(64));
         assert!(steps.iter().any(|s| s.contains("blog-based-site.tar")), "no step starts from the Download: {steps:#?}");
+    }
+
+    #[test]
+    fn regress_s224_recorded_site_is_steps() {
+        let site: serde_json::Value = serde_json::from_str(crate::recorded_site::SITE).unwrap();
+        let ok = &site["value"]["ok"];
+        let want = steps(&Repo { owner: "test".into(), repo: "x".into(), branch: "main".into() }, ok["archive-sha256"].as_str().unwrap());
+        let got: Vec<&str> = ok["steps"].as_array().unwrap().iter().map(|s| s.as_str().unwrap()).collect();
+        assert_eq!(got, want, "re-record tests/delivery/recorded/site.json");
+        assert_eq!(ok["files"].as_u64(), Some(7));
     }
 
     #[test]
