@@ -41,7 +41,7 @@ function renderEditor() {
   const open = state.id !== null;
   $('heading').textContent = open ? 'Post ' + state.id : 'New post';
   fillSelect(versions, state.latest, state.viewing);
-  // Compare's "to" follows the newest when the version count changed (a new version, another post).
+  // Compare's "to" follows the newest when the version count changes; with an equal count it keeps its pick.
   const f = from.value, t = to.value, same = to.options.length === state.latest;
   fillSelect(from, state.latest, f && Number(f) <= state.latest ? f : 1);
   fillSelect(to, state.latest, same && t ? t : state.latest);
@@ -161,7 +161,11 @@ $('save').addEventListener('click', save);
 // Edits undone back to the loaded text while a newer version exists: nothing holds the editor on the
 // old version any more, so show the newest.
 textBox.addEventListener('input', () => {
-  if (state.id !== null && !readOnly() && !dirty() && state.viewing !== state.latest) openPost(state.id, null);
+  if (state.id !== null && !readOnly() && !dirty() && state.viewing !== state.latest) {
+    openPost(state.id, null).then(() => {
+      if (state.viewing === state.latest) $('note').textContent = 'Showing v' + state.latest + ', the newest.';
+    });
+  }
 });
 $('compare').addEventListener('click', compare);
 watane.on((message) => { if (message.type === 'changed') changed(); });
