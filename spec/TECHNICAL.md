@@ -58,15 +58,18 @@ interface posts {
 - A refusal is the `err` string, one of (F-WRITE-4, F-VER-4): `a post needs text`, `no post <id>`,
   `post <id> has no version <n>`.
 
-The host gives agents these four calls as MCP tools (`posts.list`, `posts.read`, `posts.write`,
-`posts.diff`), and the page calls them as `watane.call("posts.<fn>", args)`.
+The host gives agents these four calls as MCP tools named `blog-based_posts_list`,
+`blog-based_posts_read`, `blog-based_posts_write` and `blog-based_posts_diff`; a tool answers the
+`ok` value as its text, and an `err` as an error. The page calls them as
+`watane.call("posts.<fn>", args)` and gets `{"ok": ...}` or `{"err": ...}`.
 
 ## 4. Formats
 
 Realises: F-KEEP-1, F-WRITE-6
 
 The logic keeps everything in the mod's private state (`watane:host/state`), which the host keeps
-across restarts:
+across restarts of the host. A preview's state lives in the preview's home: a restart of the
+preview host keeps it, while `watane-dev serve --stop` deletes that home, state included.
 
 | Key | Value |
 |---|---|
