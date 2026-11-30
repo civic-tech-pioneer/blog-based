@@ -430,4 +430,47 @@ mod tests {
         let steps = steps(&Repo { owner: "o".into(), repo: "r".into(), branch: "main".into() }, &"0".repeat(64));
         assert!(steps.iter().any(|s| s.contains("blog-based-site.tar")), "no step starts from the Download: {steps:#?}");
     }
+
+    #[test]
+    fn p1_1_check_index_bounds_the_index_size() {
+        let mut i = Index { format: 1, writer: "w".into(), name: String::new(), posts: vec![IndexPost { id: "p1".into(), versions: vec![] }] };
+        i.name = "n".repeat(MAX_BYTES - format::write_index(&i).len());
+        assert_eq!(format::write_index(&i).len(), MAX_BYTES);
+        assert!(check_index(&i).is_ok());
+        i.name.push('n');
+        assert!(check_index(&i).unwrap_err().starts_with("the index would be above 4 MiB"));
+        let posts = (1..=MAX_POSTS as u32).map(|n| IndexPost { id: format!("p{n}"), versions: vec![] }).collect();
+        assert!(check_index(&Index { format: 1, writer: "w".into(), name: "n".into(), posts }).is_ok());
+    }
+
+    #[test]
+    fn p1_1_collect_refuses_an_index_above_4_mib() {
+        // One post of 12 000 versions with 280-character titles: an index of about 4.6 MB.
+        reset();
+        <Mod as Publish>::choose(github(), "Alice".into()).unwrap();
+        let pad = "t".repeat(275);
+        <Mod as Posts>::write(None, format!("# {pad}{:05}", 1)).unwrap();
+        for v in 2..=12_000 {
+            <Mod as Posts>::write(Some("p1".into()), format!("# {pad}{v:05}")).unwrap();
+        }
+        let e = <Mod as Publish>::publish("p1".into(), 12_000).unwrap_err();
+        assert!(e.starts_with("the index would be above 4 MiB"), "{e}");
+        assert_eq!(super::published("p1"), 0, "a refused publish changes nothing");
+    }
+
+    #[test]
+    fn p1_1_files_stop_at_the_archive_cap() {
+        let tar_max = (ARCHIVE_CAP - PREFIX.len()) / 4 * 3;
+        assert!(answer_bytes(tar_max) <= ARCHIVE_CAP && answer_bytes(tar_max + 1) > ARCHIVE_CAP);
+        let site = |len: usize| Site {
+            index: Index { format: 1, writer: "w".into(), name: "n".into(), posts: vec![] },
+            texts: vec![("p1".into(), 1, "x".repeat(len))],
+        };
+        // .gitattributes, index.json and SHA256SUMS take a header and one block each; the text a
+        // header; the end two blocks.
+        let last = tar_max / 512 * 512;
+        let text = last - 3 * 1024 - 512 - 1024;
+        assert_eq!(site(text).files().unwrap().len(), last);
+        assert_eq!(site(text + 1).files().unwrap_err(), format!("the published files would be above {ARCHIVE_CAP} bytes"));
+    }
 }

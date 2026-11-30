@@ -651,4 +651,154 @@ mod tests {
         let e = skipped("w", &many).unwrap();
         assert!(e.contains("p10 version 1") && !e.contains("p11 version") && e.ends_with("; and 2 more"));
     }
+
+    fn kept(id: &str) -> (u32, String) {
+        let w = <Mod as Following>::writers().remove(0);
+        let p = w.posts.into_iter().find(|p| p.id == id).unwrap();
+        (p.version, p.title)
+    }
+
+    /// The state without the per-stream keys, which `ended` always removes.
+    fn lasting() -> std::collections::BTreeMap<String, Vec<u8>> {
+        kv::imp::STATE.with(|s| s.borrow().clone()).into_iter().filter(|(k, _)| !k.starts_with("stream/")).collect()
+    }
+
+    fn error() -> Option<String> {
+        <Mod as Following>::writers().remove(0).error
+    }
+
+    #[test]
+    fn p1_1_latest_is_the_highest_kept_version_whatever_the_order() {
+        follow_alice();
+        <Mod as Following>::refresh(ALICE.into()).unwrap();
+        let texts = ["a", "b", "c"];
+        deliver("s1", 200, &index(&[("p1", &texts[..])]));
+        let urls: Vec<String> = new_gets(1).into_iter().map(|(s, u)| format!("{s} {}", u.rsplit('/').next().unwrap())).collect();
+        assert_eq!(urls, ["s2 1.txt", "s3 2.txt", "s4 3.txt"]);
+        deliver("s4", 200, b"c");
+        assert_eq!(kept("p1"), (3, "T3".into()));
+        deliver("s2", 200, b"a");
+        deliver("s3", 200, b"b");
+        assert_eq!(kept("p1"), (3, "T3".into()));
+        let f = <Mod as Following>::read(ALICE.into(), "p1".into(), None).unwrap();
+        assert_eq!((f.post.version, f.post.latest, f.post.text.as_str()), (3, 3, "c"));
+    }
+
+    #[test]
+    fn p1_1_keep_never_rewrites_a_kept_version() {
+        follow_alice();
+        <Mod as Following>::refresh(ALICE.into()).unwrap();
+        serve(&[("index.json", 200, index(&[("p1", &["first"])])), ("posts/p1/1.txt", 200, b"first".to_vec())]);
+        let before = lasting();
+        let other = Wanted { id: "p1".into(), version: 1, sha256: sha256_hex(b"other"), title: "Other".into() };
+        keep(1, state(1), &other, "other");
+        assert_eq!(lasting(), before, "keep writes a version once");
+        <Mod as Following>::refresh(ALICE.into()).unwrap();
+        serve(&[("index.json", 200, index(&[("p1", &["other"])])), ("posts/p1/1.txt", 200, b"other".to_vec())]);
+        let f = <Mod as Following>::read(ALICE.into(), "p1".into(), Some(1)).unwrap();
+        assert_eq!((f.post.text.as_str(), f.changed), ("first", true));
+        assert_eq!(kv::get("writer/1/p1/1/sha256").unwrap(), sha256_hex(b"first").into_bytes());
+    }
+
+    #[test]
+    fn p1_1_a_change_is_named_once() {
+        follow_alice();
+        <Mod as Following>::refresh(ALICE.into()).unwrap();
+        serve(&[("index.json", 200, index(&[("p1", &["first"])])), ("posts/p1/1.txt", 200, b"first".to_vec())]);
+        for _ in 0..3 {
+            <Mod as Following>::refresh(ALICE.into()).unwrap();
+            serve(&[("index.json", 200, index(&[("p1", &["edited"])]))]);
+        }
+        assert_eq!(state(1).changed, vec![("p1".to_string(), 1)]);
+    }
+
+    #[test]
+    fn p1_1_a_body_of_4_mib_is_kept_and_one_byte_more_is_dropped() {
+        follow_alice();
+        <Mod as Following>::refresh(ALICE.into()).unwrap();
+        let (exact, over) = ("x".repeat(MAX_BYTES), "y".repeat(MAX_BYTES + 1));
+        deliver("s1", 200, &index(&[("p1", &[exact.as_str(), over.as_str()])]));
+        deliver("s2", 200, exact.as_bytes());
+        let mut items = vec![Item { seq: 1, body: b"{\"status\":200,\"headers\":{}}".to_vec() }];
+        for (i, c) in over.as_bytes().chunks(65_536).enumerate() {
+            items.push(Item { seq: i as u64 + 2, body: c.to_vec() });
+        }
+        <Mod as Sink>::items("s3".into(), items);
+        let st: StreamState = get_json("stream/s3").unwrap();
+        assert!(st.over && st.chunks == 0);
+        assert!(kv::imp::STATE.with(|s| !s.borrow().keys().any(|k| k.starts_with("stream/s3/"))), "its chunks are dropped");
+        <Mod as Sink>::ended("s3".into(), Outcome::Closed);
+        assert_eq!(error().as_deref(), Some("github:alice/notes@main: p1 version 2 above 4 MiB"));
+        assert_eq!(kept("p1").0, 1);
+        assert_eq!(<Mod as Following>::read(ALICE.into(), "p1".into(), Some(1)).unwrap().post.text.len(), MAX_BYTES);
+        assert!(<Mod as Following>::read(ALICE.into(), "p1".into(), Some(2)).is_err());
+    }
+
+    #[test]
+    fn p1_1_a_text_that_is_not_utf8_is_skipped() {
+        follow_alice();
+        <Mod as Following>::refresh(ALICE.into()).unwrap();
+        let bad = vec![0xffu8, 0xfe];
+        let version = Version { version: 1, title: "T1".into(), sha256: sha256_hex(&bad) };
+        let idx = Index {
+            format: 1,
+            writer: ALICE.into(),
+            name: "Alice".into(),
+            posts: vec![IndexPost { id: "p1".into(), versions: vec![version] }],
+        };
+        serve(&[("index.json", 200, format::write_index(&idx)), ("posts/p1/1.txt", 200, bad)]);
+        assert_eq!(error().as_deref(), Some("github:alice/notes@main: p1 version 1 is not UTF-8 text"));
+        assert!(kv::get("writer/1/p1/1").is_none() && <Mod as Following>::writers()[0].posts.is_empty());
+    }
+
+    #[test]
+    fn p1_1_streams_of_a_lost_read_change_nothing() {
+        follow_alice();
+        <Mod as Following>::refresh(ALICE.into()).unwrap();
+        deliver("s1", 200, &index(&[("p1", &["a"])]));
+        kv::imp::GENERATION.with(|g| *g.borrow_mut() = 2);
+        <Mod as Following>::refresh(ALICE.into()).unwrap();
+        let before = lasting();
+        deliver("s2", 200, b"a");
+        assert_eq!(lasting(), before, "a text of the replaced read");
+        kv::imp::GENERATION.with(|g| *g.borrow_mut() = 3);
+        <Mod as Following>::refresh(ALICE.into()).unwrap();
+        let before = lasting();
+        deliver("s3", 200, &index(&[("p1", &["a"])]));
+        assert_eq!(lasting(), before, "an index of the replaced read");
+        assert_eq!(gets().len(), 4, "and starts no GET");
+    }
+
+    #[test]
+    fn p1_1_a_read_that_cannot_start_names_why() {
+        follow_alice();
+        kv::imp::fail_next_get("no grant");
+        let want = "github:alice/notes@main: the read could not start: no grant";
+        assert_eq!(<Mod as Following>::refresh(ALICE.into()).unwrap().error.as_deref(), Some(want));
+        assert_eq!(error().as_deref(), Some(want));
+        assert!(kv::get("read/1").is_none() && gets().is_empty());
+        <Mod as Following>::refresh(ALICE.into()).unwrap();
+        assert_eq!(gets().len(), 1, "nothing in flight blocks the next read");
+    }
+
+    #[test]
+    fn p1_1_a_text_that_cannot_start_is_skipped() {
+        follow_alice();
+        <Mod as Following>::refresh(ALICE.into()).unwrap();
+        kv::imp::fail_next_get("busy");
+        deliver("s1", 200, &index(&[("p1", &["a", "b"])]));
+        assert_eq!(new_gets(1).len(), 1, "version 2 still starts");
+        deliver("s2", 200, b"b");
+        let want = "github:alice/notes@main: p1 version 1 could not be read: busy";
+        assert_eq!(error().as_deref(), Some(want));
+        assert_eq!(kept("p1").0, 2);
+        // A read whose only text cannot start ends there.
+        <Mod as Following>::refresh(ALICE.into()).unwrap();
+        let s = gets().last().unwrap().0.clone();
+        kv::imp::fail_next_get("busy");
+        deliver(&s, 200, &index(&[("p1", &["a", "b"])]));
+        assert_eq!(gets().last().unwrap().0, s);
+        assert!(kv::get("read/1").is_none());
+        assert_eq!(error().as_deref(), Some(want));
+    }
 }

@@ -42,6 +42,8 @@ pub(crate) mod imp {
         /// The GETs started, as (stream id, url).
         pub static GETS: RefCell<Vec<(String, String)>> = RefCell::new(Vec::new());
         pub static GENERATION: RefCell<u64> = const { RefCell::new(1) };
+        /// When set, the next `start_get` fails with this error (and records no GET).
+        pub static FAIL_NEXT: RefCell<Option<String>> = const { RefCell::new(None) };
     }
 
     pub fn get(key: &str) -> Option<Vec<u8>> {
@@ -54,6 +56,9 @@ pub(crate) mod imp {
         STATE.with(|s| s.borrow_mut().remove(key));
     }
     pub fn start_get(url: &str) -> Result<String, String> {
+        if let Some(e) = FAIL_NEXT.with(|f| f.borrow_mut().take()) {
+            return Err(e);
+        }
         GETS.with(|g| {
             let mut g = g.borrow_mut();
             let id = format!("s{}", g.len() + 1);
@@ -70,6 +75,11 @@ pub(crate) mod imp {
         STATE.with(|s| s.borrow_mut().clear());
         GETS.with(|g| g.borrow_mut().clear());
         GENERATION.with(|g| *g.borrow_mut() = 1);
+        FAIL_NEXT.with(|f| *f.borrow_mut() = None);
+    }
+    /// Makes the next `start_get` fail with `e`.
+    pub fn fail_next_get(e: &str) {
+        FAIL_NEXT.with(|f| *f.borrow_mut() = Some(e.to_string()));
     }
     /// The GETs started so far.
     pub fn gets() -> Vec<(String, String)> {

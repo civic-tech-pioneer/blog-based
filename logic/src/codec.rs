@@ -193,4 +193,17 @@ mod tests {
         assert!(ustar(&[(format!("{}/{}", "p".repeat(156), "n"), vec![])]).is_err());
         assert!(ustar(&[("".to_string(), vec![])]).is_err());
     }
+
+    #[test]
+    fn p1_1_ustar_split_bounds() {
+        let (n100, n101, p155, p156) = ("n".repeat(100), "n".repeat(101), "p".repeat(155), "p".repeat(156));
+        assert_eq!(split_path(&n100).unwrap(), ("", n100.as_str()));
+        let path = format!("{p155}/{n100}");
+        assert_eq!(split_path(&path).unwrap(), (p155.as_str(), n100.as_str()));
+        let t = ustar(&[(path, vec![])]).unwrap();
+        assert_eq!((&t[0..100], &t[345..500]), (n100.as_bytes(), p155.as_bytes()));
+        for bad in [format!("{p156}/{n100}"), format!("{p155}/{n101}"), format!("/{n100}"), format!("{n100}/"), n101] {
+            assert_eq!(split_path(&bad).unwrap_err(), format!("path cannot be split for ustar: {bad}"));
+        }
+    }
 }
