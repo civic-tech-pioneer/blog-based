@@ -587,8 +587,11 @@ read-only, shows `waiting`, `error` and `changed` in words, and, when the follow
 posts, calls `refresh` and shows the writers again on each `changed` message (5.9). Every followed
 text, name and title is set as text, never as HTML. A writer is shown by her address, in its own
 element; the name is shown apart from it as her claim ("calls themselves “<name>”"), since a name can
-imitate an address (S224, #29). The Check action says "No writers to check." with none followed,
-"Could not check: …" (by address) when a `refresh` errs, or "Checking…" until the next `changed`.
+imitate an address (S224, #29); a writer whose name is still its address (no read yet) or empty shows
+no claim (S231, #33). The Check action says "No writers to check." with none followed,
+"Could not check: …" (by address) when a `refresh` errs, or "Checking…" until no writer is
+`reading`; then "Could not check: …" (by address) for each writer whose read left an `error`, or
+"Checked." (S231, #33).
 
 ### 5.11 Delivering the files
 

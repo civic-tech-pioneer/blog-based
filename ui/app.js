@@ -10,7 +10,10 @@ const to = $('to');
 // it stays so when another writer saves, so unsaved edits can still be saved as the next version);
 // base: the text last loaded or saved, to tell unsaved edits from none.
 let showingNewest = false; // the note says "Showing v<n>, the newest." and the text still equals the loaded text
-let checkNote = false; // the Check note says "Checking…" and waits for the first `changed`
+// The Check note says "Checking…" while this is set: the number of the first `writers` read that
+// follows the refreshes; a read from that one on with no writer `reading` ends the check (#33).
+let checkingFrom = 0;
+let writerReads = 0;
 const state = { id: null, latest: 0, viewing: null, editing: true, base: '' };
 
 const fail = (error) => { alertLine.textContent = (error && error.message) || String(error); };
@@ -252,10 +255,14 @@ function renderWriters(list) {
     const address = document.createElement('code');
     address.className = 'address';
     address.textContent = writer.address;
-    const claim = document.createElement('span');
-    claim.className = 'claim';
-    claim.textContent = ' calls themselves \u201c' + writer.name + '\u201d';
-    head.append(address, claim);
+    head.appendChild(address);
+    // Until the first read the name is the address: no claim then (#33).
+    if (writer.name && writer.name !== writer.address) {
+      const claim = document.createElement('span');
+      claim.className = 'claim';
+      claim.textContent = ' calls themselves \u201c' + writer.name + '\u201d';
+      head.appendChild(claim);
+    }
     li.appendChild(head);
     if (writer.waiting) {
       const w = document.createElement('div');
@@ -288,7 +295,25 @@ function renderWriters(list) {
     ul.appendChild(li);
   }
 }
-const readWriters = () => call('following.writers').then((list) => { if (list) renderWriters(list); });
+// Named by the address, never the claimed name (#29); most errors already start with it.
+const byAddress = (writer, error) => (error.startsWith(writer.address) ? error : writer.address + ': ' + error);
+
+// The check ends when no writer reads any more: it names each writer whose read failed (#33).
+function endCheck(list) {
+  if (list.some((w) => w.reading)) return;
+  checkingFrom = 0;
+  const problems = list.filter((w) => w.error).map((w) => byAddress(w, w.error));
+  $('check-note').textContent = problems.length ? 'Could not check: ' + problems.join('; ') : 'Checked.';
+}
+
+const readWriters = () => {
+  const n = ++writerReads;
+  return call('following.writers').then((list) => {
+    if (!list) return;
+    renderWriters(list);
+    if (checkingFrom && n >= checkingFrom) endCheck(list);
+  });
+};
 
 $('follow').addEventListener('submit', (event) => {
   event.preventDefault();
@@ -302,7 +327,7 @@ $('follow').addEventListener('submit', (event) => {
 $('check').addEventListener('click', async () => {
   const note = $('check-note');
   note.textContent = '';
-  checkNote = false;
+  checkingFrom = 0;
   const list = await call('following.writers');
   if (!list) return;
   if (list.length === 0) { note.textContent = 'No writers to check.'; return; }
@@ -310,13 +335,14 @@ $('check').addEventListener('click', async () => {
   const problems = [];
   for (const writer of list) {
     const r = await call('following.refresh', { writer: writer.id });
-    // Named by the address, never the claimed name (#29); most errors already start with it.
-    if (r && r.error) problems.push(r.error.startsWith(writer.address) ? r.error : writer.address + ': ' + r.error);
+    if (r && r.error) problems.push(byAddress(writer, r.error));
   }
-  if (problems.length) note.textContent = 'Could not check: ' + problems.join('; ');
-  else { note.textContent = 'Checking… new posts show as they arrive.'; checkNote = true; }
+  if (problems.length) { note.textContent = 'Could not check: ' + problems.join('; '); readWriters(); return; }
+  note.textContent = 'Checking… new posts show as they arrive.';
+  // Reads that already ended (all failed at once) sent their `changed` before this: read now.
+  checkingFrom = writerReads + 1;
   readWriters();
 });
 
-watane.on((message) => { if (message.type === 'changed') { if (checkNote) { checkNote = false; $('check-note').textContent = ''; } changed(); readBackend(); readWriters(); } });
+watane.on((message) => { if (message.type === 'changed') { changed(); readBackend(); readWriters(); } });
 newPost();
