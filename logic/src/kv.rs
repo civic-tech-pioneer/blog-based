@@ -20,7 +20,16 @@ mod imp {
     /// Starts a GET of `url`; the answer comes as a stream (TECHNICAL 5.8).
     pub fn start_get(url: &str) -> Result<String, String> {
         let request = serde_json::json!({"url": url, "method": "GET"}).to_string();
-        https_stream::start(&request).map_err(|e| format!("{e:?}"))
+        https_stream::start(&request).map_err(|e| {
+            use crate::watane::host::claude_types::StartError as E;
+            let why = match e {
+                E::Destination => "the address is not allowed",
+                E::Full => "too many reads are open",
+                E::TooLarge => "the request is too large",
+                _ => "the host refused it",
+            };
+            why.to_string()
+        })
     }
     /// Stops a stream whose answer is no longer wanted.
     pub fn cancel(stream: &str) {
