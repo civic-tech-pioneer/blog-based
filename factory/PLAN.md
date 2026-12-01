@@ -4,6 +4,36 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
+### S264: the page in Drift, the house style
+
+Sketched 2026-12-01 by the deputy, on the human's 2026-12-01 decision (spec LOG; FUNCTIONAL 2.7
+F-LOOK-1 to F-LOOK-4, TECHNICAL 5.4 and 7). Builder claude, reviewer claude (no `codex_env`). Small
+by reason: the human asked for the house style across the app and every mod at once; sibling slices
+run in agentic-harness (S261), attitudes (S262) and watane-factory (S263). Starts after
+civic-tech-pioneer/watane#322 merges: Drift's source is its `dev/template/ui/drift.css` and
+`dev/template/ui/fonts/` on watane `main`.
+
+Story: Alice opens blog-based in light and in dark and sees the same Drift look as watane and its
+other mods, and every view still works by keyboard and screen reader.
+
+Outcomes:
+1. `ui/drift.css` and `ui/fonts/` are byte-for-byte watane-dev's template copies; `ui/index.html`
+   links `drift.css` before `style.css`; `style.css` holds only what blog-based adds (layout, the
+   difference's lines) from Drift's tokens; no `@font-face`, `@import` or `url()` reaches another
+   origin.
+2. Every view (posts and editor, compare, publish, following) in both themes: text 4.5:1, control
+   edges and focus rings 3:1; every control at least 32 px high with a visible focus ring; added and
+   removed lines are marked by a sign or word, not colour alone (F-LOOK-2).
+3. With reduced motion nothing moves on its own; with reduced transparency every surface is solid
+   (F-LOOK-3). Each view has at most one primary action; no view takes watane's consent look (solid
+   surface, ink double ring, mono consent mark) (F-LOOK-4).
+4. The PR shows a light and a dark screenshot of each view, taken in the cloud on the real page
+   (`watane-dev serve`); CI green (gate, linux, macos, page).
+
+Touches: `ui/` (index.html, style.css, new drift.css and fonts/; app.js only where a marker or a
+primary class needs it). No logic, WIT or format change. `deputy compares` against the design page
+https://claude.ai/artifact/KfVzrKiC8cWELAt39CW1zD before merge.
+
 ## Sketched
 
 ## Done
