@@ -98,3 +98,15 @@ Constraints:
 Fixes #17.
 
   Merged 2026-11-30 23:05 UTC by Deputy Scissors (PR #20, rebase e888ec2e; builder claude, reviewer claude (no codex_env); r1 3/8, r2 0/6 approve; ~2 h 15 min in flight). Digest: Alice publishes her posts to GitHub with her own tools (or from the Download), checked before anything is written, and Bob follows her by address and is told when a kept version changed (#17 closed). User-sim ACCEPTED; adversary HELD at r2 (r1 BREACHED B4 by a committed symlink, fixed). A1.1 accepted (branch `.` segments, same repository; TECHNICAL 6). Polish #21 to #29.
+
+### S224: upkeep, S222's follow-ups and the macOS gate hang (#16, #21 to #29, #14)
+
+Sketched 2026-11-30 23:10 UTC by Deputy Scissors. Builder claude, reviewer claude (no `codex_env`; rule 3 would give Codex). Exempt from size (upkeep). The main line (the channel half, post packs) waits on blog-based's first published release (Waiting on the human). Gate scan: the channel half needs that release; the derived-work slice needs BB-SOURCES (both under Waiting). spec-check not run: upkeep, issue-scoped spec lines only (#28, #26).
+
+Issues, guard first: #16 (factory gate on macOS hangs and is cancelled), #21 (the symlink adversary test must fail when step 2 never ran), then #22 to #29 and #14.
+
+Outcomes: each issue's check holds in CI on macOS and Linux and on the real preview; the PR body lists `Fixes #n` for each, or closes one already fixed on `main` with its commit; the B4 link checks run on macOS too (#26); CI green.
+
+Touches: `logic/src/publish.rs` (steps), `ui/app.js`, `tests/delivery/`, `tests/ui/`, `.github/workflows/`, `spec/TECHNICAL.md` (5.8, 5.11, 6 B1). Constraints: no change to the published format or WIT; step changes re-record `tests/delivery/recorded/site.json`. Protects: #16 *guard*, the rest *polish*. Boundary: TECHNICAL 6 B4 (step 2) and followed text (#29): the adversary runs.
+
+  Merged 2026-12-01 ~04:30 UTC by Deputy Paper (PR #31, rebase; builder claude, reviewer claude (no codex_env); r1 3/7, r2 0/4 approve; ~5 h in flight). Digest: Alice's publish steps now refuse an uncommitted listed file, a stale Download and an unset DIR, and say what to do; a hostile index can no longer flood the page with an error (capped), and the $Id$ check catches a missing -ident. User-sim ACCEPTED; adversary HELD. A1.1 in TECHNICAL 6 Not protected (#32). Polish #33, #34.
