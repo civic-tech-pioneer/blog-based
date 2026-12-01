@@ -189,9 +189,11 @@ pub(crate) fn text_rule(value: &str, max: usize) -> Result<(), &'static str> {
 }
 
 /// Text to show that may hold what others wrote (a host's or a stream's message): each character
-/// that `text_rule` refuses becomes U+FFFD, and the ends are trimmed (S231, #32).
+/// that `text_rule` refuses, and each line or paragraph separator, zero-width space or byte order mark,
+/// becomes U+FFFD, and the ends are trimmed (S231, #32; review S231 A1.3).
 pub(crate) fn shown(text: &str) -> String {
-    text.chars().map(|c| if refused(c) { '\u{FFFD}' } else { c }).collect::<String>().trim().to_string()
+    let hidden = |c| refused(c) || matches!(c, '\u{2028}' | '\u{2029}' | '\u{200B}' | '\u{FEFF}');
+    text.chars().map(|c| if hidden(c) { '\u{FFFD}' } else { c }).collect::<String>().trim().to_string()
 }
 
 /// A serde message without the string value it may quote (`invalid type: string "…", expected
@@ -421,6 +423,8 @@ mod tests {
         assert_eq!(shown("a\nb\u{202E}c"), "a\u{FFFD}b\u{FFFD}c");
         assert_eq!(shown("  a\u{202F}b "), "a\u{202F}b");
         assert_eq!(shown("\u{0}"), "\u{FFFD}");
+        // Review S231 A1.3: separators and invisible marks are not shown either.
+        assert_eq!(shown("a\u{2028}b\u{2029}c\u{200B}d\u{FEFF}e"), "a\u{FFFD}b\u{FFFD}c\u{FFFD}d\u{FFFD}e");
     }
 
     #[test]
