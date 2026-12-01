@@ -589,9 +589,9 @@ text, name and title is set as text, never as HTML. A writer is shown by her add
 element; the name is shown apart from it as her claim ("calls themselves “<name>”"), since a name can
 imitate an address (S224, #29); a writer whose name is still its address (no read yet) or empty shows
 no claim (S231, #33). The Check action says "No writers to check." with none followed,
-"Could not check: …" (by address) when a `refresh` errs, or "Checking…" until no writer is
-`reading`; then "Could not check: …" (by address) for each writer whose read left an `error`, or
-"Checked." (S231, #33).
+or "Checking…" until no writer is `reading`; then "Could not check: …" (by address) for each writer
+with an `error`, whether its `refresh` or its read left it, or "Checked." (S231, #33; review S231
+F1.1: a writer whose `refresh` errs, such as a channel writer, does not end the others' check).
 
 ### 5.11 Delivering the files
 
