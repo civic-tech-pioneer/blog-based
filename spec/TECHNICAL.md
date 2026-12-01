@@ -548,7 +548,9 @@ Realises: F-FOLLOW-*
   index: a bad post id is named by its place (`post <n> of index.json has a bad id`), a `format`
   that is not a number is named so, and a parse message keeps no string value it would quote; and
   each character that watane's text rules refuse (a control or direction character, from a host's
-  message too) becomes U+FFFD (S231, #32). A stream that ends without closing is named in words
+  message too), and each line or paragraph separator, zero-width space or byte order mark, becomes
+  U+FFFD (S231, #32, review A1.3). `writers` caps and filters a kept error again when it shows it, so
+  one kept by an earlier build is shown so too (review S231 A1.1, R2.1). A stream that ends without closing is named in words
   (`the read failed: <why>`, `the read timed out`), never as debug text (#33).
 - Each call stays within watane's limits (host 6.2) by construction: an `items` call writes at
   most one batch of the host (1 MiB); the index's `ended` writes the index (at most 4 MiB) and
@@ -591,7 +593,9 @@ imitate an address (S224, #29); a writer whose name is still its address (no rea
 no claim (S231, #33). The Check action says "No writers to check." with none followed,
 or "Checking…" until no writer is `reading`; then "Could not check: …" (by address) for each writer
 with an `error`, whether its `refresh` or its read left it, or "Checked." (S231, #33; review S231
-F1.1: a writer whose `refresh` errs, such as a channel writer, does not end the others' check).
+F1.1: a writer whose `refresh` errs, such as a channel writer, does not end the others' check),
+and "<address>: the check could not start" for each writer whose `refresh` call the host rejected
+(review S231 P2.1).
 A writer whose index lists many posts holds "Checking…" until its reads end, so a hostile index
 can delay the note for the other writers; this is availability only (review S231 A1.2).
 
@@ -705,7 +709,7 @@ named here gets the adversary):
 
 | Id | Boundary | Attacker | Holds it | Files |
 |---|---|---|---|---|
-| B1 | untrusted network content into state: what a GitHub repository (or GitHub) answers becomes kept versions only through 4.2's reader rules, the 4 MiB body cap, the SHA-256 of each text, and keep-first | a followed writer, anyone who can push to her repository, or GitHub | `items` caps a body at 4 MiB and cancels the stream; `index_ended` writes nothing of an index that fails the rules; `keep` writes a version once; each call's writes stay within 5.9's per-call limits (an `items` call at most one 1 MiB batch; an index's `ended` the index, at most 4 MiB, and `writer/<k>`, at most 5 MiB; a text's `ended` one text of at most 4 MiB with its hash and title); a kept `error` is capped at 300 characters, quotes no index text and holds no control or direction character (S231, #32) | `logic/src/follow.rs`, `logic/src/format.rs`, `logic/src/kv.rs` |
+| B1 | untrusted network content into state: what a GitHub repository (or GitHub) answers becomes kept versions only through 4.2's reader rules, the 4 MiB body cap, the SHA-256 of each text, and keep-first | a followed writer, anyone who can push to her repository, or GitHub | `items` caps a body at 4 MiB and cancels the stream; `index_ended` writes nothing of an index that fails the rules; `keep` writes a version once; each call's writes stay within 5.9's per-call limits (an `items` call at most one 1 MiB batch; an index's `ended` the index, at most 4 MiB, and `writer/<k>`, at most 5 MiB; a text's `ended` one text of at most 4 MiB with its hash and title); a kept `error` is capped at 300 characters, quotes no index text and holds no control, direction, separator or listed invisible character (not every Unicode Cf) (S231, #32), and `writers` caps and filters it again when it shows it (review S231 A1.1, R2.1) | `logic/src/follow.rs`, `logic/src/format.rs`, `logic/src/kv.rs` |
 | B2 | followed text, names and titles into the page: shown as text, never as HTML | the same | `textContent` only; a writer shown by address, the name apart as her claim | `ui/app.js`, `ui/index.html` |
 | B3 | what leaves the machine: `site` and `archive` hold only published versions (F-PUB-3); requests go only to `raw.githubusercontent.com` (the grant), at URLs built from a parsed address and ids and versions that passed 4.2's rules | a caller of the mod, a hostile index (ids and versions in URLs) | `collect` reads versions 1 to `published/<id>`; `raw_url` from a parsed `Repo`; the host refuses other hosts | `logic/src/publish.rs`, `logic/src/format.rs`, `logic/src/follow.rs`, `mod.toml`, `wit/world.wit` |
 | B4 | the steps run on the writer's machine with her rights: they write only `blog-based/` files that pass both checks, and nothing else | a changed archive between `site` and the fetch, or a hostile build's archive | the listing, path and `SHA256SUMS` checks of 5.11, and no link or path of another kind where step 2 writes, before any write; scripts quoted for any shell | `logic/src/publish.rs`, `logic/src/codec.rs`, `tests/delivery/` |
@@ -727,6 +731,9 @@ source, the same published texts, to a repository `<owner>/blog-based-posts` (de
 watane grant kind and no watane change is needed.
 
 Not protected:
+- an error kept by a build before S231 may still quote index text until that writer's next read
+  (`writers` caps and filters it, but cannot tell quoted text); blog-based had no release then
+  (review S231 R2.2).
 - any caller that can call the mod can write a new version of any post, publish any version and
   choose the backend (the page and the person's agent are the person's own). Nothing is ever
   overwritten or deleted, so an unwanted version leaves every earlier one readable; an unwanted

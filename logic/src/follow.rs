@@ -431,8 +431,8 @@ fn wit_writer(k: usize, id: &str) -> WitWriter {
         posts: w.posts.iter().map(|p| Summary { id: p.id.clone(), title: p.title.clone(), version: p.latest }).collect(),
         address: w.address,
         name: w.name,
-        // An error kept by a build before S231 was not filtered (review S231 A1.1).
-        error: w.error.as_deref().map(format::shown),
+        // An error kept by a build before S231 was not filtered, one before S224 not capped (review S231 A1.1, R2.1).
+        error: w.error.map(capped),
     }
 }
 
