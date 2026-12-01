@@ -657,16 +657,16 @@ mod tests {
 
     #[test]
     fn ac2_a_hostile_index_leaves_a_short_error() {
-        let long = "é".repeat(4 * 1024 * 1024 / 2);
+        let id = "f".repeat(2000);
         let bodies = [
-            format!("{{\"format\":\"{long}\"}}"),
-            format!("{{\"{}\":1}}", "f".repeat(2000)),
+            index(&[(id.as_str(), &[])]),
+            format!("{{\"format\":\"{}\"}}", "é".repeat(100_000)).into_bytes(),
         ];
         for body in bodies {
             follow_alice();
             <Mod as Following>::refresh(ALICE.into()).unwrap();
             let s = gets().last().unwrap().0.clone();
-            deliver(&s, 200, body.as_bytes());
+            deliver(&s, 200, &body);
             let e = error().expect("an error");
             assert!(e.chars().count() <= 300 && e.starts_with("github:alice/notes@main"), "{e}");
         }
