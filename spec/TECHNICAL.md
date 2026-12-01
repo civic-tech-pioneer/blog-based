@@ -598,6 +598,9 @@ and "<address>: the check could not start" for each writer whose `refresh` call 
 (review S231 P2.1).
 A writer whose index lists many posts holds "Checking…" until its reads end, so a hostile index
 can delay the note for the other writers; this is availability only (review S231 A1.2).
+A second Check click while the first click's refreshes still run starts the list of rejected
+refreshes again, so the note can come early or name a writer twice; this changes its wording only
+(review S231 r3, accepted risk).
 
 ### 5.11 Delivering the files
 
