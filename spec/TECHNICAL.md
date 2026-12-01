@@ -354,12 +354,20 @@ Within each change, removed lines come before added lines.
 
 ### 5.4 The page
 
-Realises: F-WRITE-*, F-VER-*, F-AGENT-2, F-AGENT-3
+Realises: F-WRITE-*, F-VER-*, F-AGENT-2, F-AGENT-3, F-LOOK-*
 
 The page lists posts, edits the open post's latest version, reads any version read-only, and shows a
 difference with added and removed lines marked. It sets every text from a post as text, never as
 HTML. On each `changed` message of the event stream it reads the list and the open post again; when
 the editor holds unsaved edits, it keeps them and says that a newer version exists.
+
+The look (F-LOOK-*): `ui/drift.css` and `ui/fonts/` (Geist, Space Mono and their SIL OFL texts) are
+copied unchanged from `watane-dev`'s mod template (watane dev TECHNICAL 4.2), and `ui/index.html`
+links `drift.css` before `style.css`, as a new mod from `watane-dev new` does. `style.css` holds only
+what blog-based adds on top: its layout and the difference's added and removed lines, from Drift's
+tokens. Fonts load by `@font-face` from the page's own origin only. The rules in `drift.css`'s header
+comment hold for the page (one primary action per view, undo over confirm, never colour alone, no
+consent look). A newer Drift is taken by copying both again.
 
 ### 5.5 Backends
 
@@ -811,6 +819,7 @@ Realises: – (sections 3 to 5)
 | Followed names and titles use watane's text rules (dist 4.1) | the follower's page shows text another person wrote; one rule with watane's own | low |
 | blog-based never installs a post pack; the follower does, in watane | an install from a mod needs the `Manage` grant, far more authority than reading posts | low: a request through `watane:host/manage` later |
 | No unfollow yet | not needed to read; kept versions are what derived work cites (V4) | low |
+| The page uses Drift as a copy of watane-dev's `drift.css` and fonts, with `style.css` only on top | the human chose one house style for watane and every mod (2026-12-01); a copy keeps the page's files static and same-origin (1) | low: the page's look only |
 
 ## Not designed yet
 

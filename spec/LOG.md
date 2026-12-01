@@ -3,6 +3,17 @@
 Append-only, newest first. A record: it explains why the documents say what they say, and is never
 cited as a rule.
 
+## 2026-12-01: the house style, Drift
+
+The human, 2026-12-01: chose a house style named Drift for watane and every mod (slick lines, soft
+corners, aurora ground with glass cards, Geist and Space Mono, a peach-lilac-mint gradient), and
+asked to apply it consistently across the whole app and its mods. Its source is watane-dev's mod
+template (civic-tech-pioneer/watane#322).
+
+- FUNCTIONAL 2.7 Look added: F-LOOK-1 to F-LOOK-4; term house style
+- TECHNICAL 5.4 changed: the page links the copied `drift.css` and fonts, `style.css` only on top; a
+  row in 7
+
 ## 2026-11-30: upkeep after S222 (S224)
 
 The polish of S222's review (civic-tech-pioneer/blog-based#20), filed as issues #21 to #29, and #14.

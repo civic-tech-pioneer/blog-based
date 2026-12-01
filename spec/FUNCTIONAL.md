@@ -25,6 +25,7 @@ agent describe what the product allows or enables.
 | address | The text a writer shares so that others can follow them; it names their backend. |
 | follower | A person who follows a writer from her address. |
 | followed post | A post of a followed writer, as blog-based has read it from her backend. |
+| house style | Drift, the one look of watane and its mods: a light and a dark theme. |
 
 ## Requirements
 
@@ -110,6 +111,19 @@ agent describe what the product allows or enables.
 - **F-FOLLOW-8** If a writer's backend cannot be read, blog-based says why and keeps what it kept
   before.
 - **F-FOLLOW-9** A followed post is read only: no save of the follower changes it.
+
+### 2.7 Look (serves V2)
+
+- **F-LOOK-1** The page is in the house style, in a light and a dark theme that follow the person's
+  system setting.
+- **F-LOOK-2** Text keeps a contrast of 4.5:1 and control edges and focus rings 3:1, in both themes
+  (WCAG 2.2 AA). No state is shown by colour alone: an added or removed line of a difference is also
+  marked in words or signs. Controls are at least 32 px high, and each has a visible focus ring.
+- **F-LOOK-3** When the person's system asks for reduced motion, nothing on the page moves on its
+  own; when it asks for reduced transparency, every surface is solid.
+- **F-LOOK-4** Each view has at most one primary action. An action that loses work offers undo
+  rather than a question beforehand. The page never takes the look watane keeps for its own consent
+  view.
 
 ## Quality
 
