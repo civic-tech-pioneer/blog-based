@@ -12,7 +12,8 @@
 #   the SHA-256 python computes of it;
 # - steps 2 to 4 also pass when `base64 -d` is refused and only `base64 -D` decodes;
 # - a clone that renormalises (`* text=auto eol=lf` in .git/info/attributes) is refused by step 4
-#   ("do not push"), and a Download with a changed byte is refused by step 2, writing nothing.
+#   ("a committed file differs from SHA256SUMS: do not push"), and a Download with a changed byte
+#   inside a file is refused by step 2, writing nothing.
 # RECORDED=1: the page is tests/delivery/serve.py serving recorded answers; skip publishing, and
 #   fail first when logic/src/recorded_site.rs is not a byte copy of recorded/site.json.
 # RECORD=<folder>: also save the site and archive answers there, and rewrite
@@ -76,7 +77,7 @@ steps = json.load(open(f"{w}/site.json"))["value"]["ok"]["steps"]
 for i, s in enumerate(steps[1:4], start=2):
     open(f"{w}/step{i}", "w").write(s.split("\n", 1)[1])
 tar = base64.b64decode(json.load(open(f"{w}/archive.json"))["value"]["ok"].split(":", 1)[1])
-bad = bytearray(tar); bad[600] ^= 1
+bad = bytearray(tar); bad[512 + 2] ^= 1  # inside the first file's content, not tar padding
 open(f"{w}/changed.tar", "wb").write(bytes(bad))
 PY
 # The oracle: the committed texts and the index's hashes against the texts generated above.
@@ -152,7 +153,7 @@ python3 -I "$w/oracle.py" "$DIR" "$w" || fail "the oracle disagrees with the com
 clone renorm; printf '* text=auto eol=lf\n' > "$DIR/.git/info/attributes"
 steps 3
 TMPDIR=$w/tmp "$SH" -c "$(cat "$w/step4")" 2> "$w/err" && fail "step 4 passed a commit that renormalised the texts"
-grep -q "do not push" "$w/err" || { cat "$w/err" >&2; fail "step 4's refusal does not say do not push"; }
+grep -q "a committed file differs from SHA256SUMS: do not push" "$w/err" || { cat "$w/err" >&2; fail "step 4's refusal does not name the mismatch"; }
 tmp_empty "step 4 refusing"
 
 # 4. A Download with a changed byte: step 2 refuses and writes nothing.

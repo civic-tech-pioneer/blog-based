@@ -432,6 +432,15 @@ mod tests {
     }
 
     #[test]
+    fn steps_say_what_to_do() {
+        let s = steps(&Repo { owner: "o".into(), repo: "r".into(), branch: "main".into() }, &"0".repeat(64));
+        assert!(s[0].contains("under sh, bash, zsh or another POSIX shell, not fish or csh"), "{}", s[0]);
+        assert!(s[1].contains("download blog-based-site.tar again"), "{}", s[1]);
+        assert!(s[3].contains(r#"git cat-file -e "HEAD:$p""#) && s[3].contains("is not committed: do not push"), "{}", s[3]);
+        assert!(s[3].ends_with(r#"sh "${DIR:?set DIR to the clone}""#), "{}", s[3]);
+    }
+
+    #[test]
     fn regress_s224_recorded_site_is_steps() {
         let site: serde_json::Value = serde_json::from_str(crate::recorded_site::SITE).unwrap();
         let ok = &site["value"]["ok"];
