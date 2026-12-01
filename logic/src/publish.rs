@@ -259,7 +259,7 @@ echo "wrote $(wc -l < "$t/move" | tr -d " ") files into $D/blog-based" >&2"#
         r#"set -eu; D=$1; {sum}
 no() {{ echo "$1" >&2; echo "nothing was pushed; if step 3 made a commit, git -C \"$D\" reset --soft HEAD~1 undoes it" >&2; exit 1; }}
 t=$(mktemp -d); trap "rm -rf \"$t\"" EXIT; cd "$D"
-git cat-file -p HEAD:blog-based/SHA256SUMS > "$t/sums"
+git cat-file -p HEAD:blog-based/SHA256SUMS > "$t/sums" 2>/dev/null || no "blog-based/SHA256SUMS is not committed: do not push"
 cut -c67- "$t/sums" > "$t/paths"
 while read -r p; do git cat-file -e "HEAD:$p" 2>/dev/null || no "$p is not committed: do not push"; mkdir -p "$t/c/${{p%/*}}"; git cat-file -p "HEAD:$p" > "$t/c/$p"; done < "$t/paths"
 (cd "$t/c" && sum -c "$t/sums" >&2) || no "a committed file differs from SHA256SUMS: do not push"
@@ -437,6 +437,7 @@ mod tests {
         assert!(s[0].contains("under sh, bash, zsh or another POSIX shell, not fish or csh"), "{}", s[0]);
         assert!(s[1].contains("download blog-based-site.tar again"), "{}", s[1]);
         assert!(s[3].contains(r#"git cat-file -e "HEAD:$p""#) && s[3].contains("is not committed: do not push"), "{}", s[3]);
+        assert!(s[3].contains("|| no \"blog-based/SHA256SUMS is not committed: do not push\""), "{}", s[3]);
         assert!(s[3].ends_with(r#"sh "${DIR:?set DIR to the clone}""#), "{}", s[3]);
         assert!(s[1].ends_with(r#"sh "${PAGE:-}" "${DIR:?DIR is empty: set it to the clone}" "${SITE_TAR:-}""#), "{}", s[1]);
         assert!(s[1].contains(r#"(cd "$t" && echo "0000"#) && !s[1].contains("$t/site.tar\" | sum"), "{}", s[1]);
