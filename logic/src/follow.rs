@@ -720,6 +720,32 @@ mod tests {
     }
 
     #[test]
+    #[allow(non_snake_case)]
+    fn adv_S231_long_error_kept_before_the_cap_is_shown_whole() {
+        // A writer error kept by S222's build, before errors were capped (review S231 R2.1).
+        follow_alice();
+        let mut w = state(1);
+        w.error = Some(format!("{ALICE}: {}", "x".repeat(12_400)));
+        put_json(&key(1), &w);
+        let e = <Mod as Following>::writers()[0].error.clone().expect("an error");
+        assert!(e.chars().count() <= 300 && e.starts_with(ALICE), "{} chars shown", e.chars().count());
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn regress_S231_capped_at_index_error() {
+        // Removing capped where index_ended keeps its error must fail a test (S231 outcome 2). It reads
+        // the kept writer/<k>, since writers() caps on the way out too (review S231 F2.1, R2.1).
+        reset();
+        let a = format!("github:{}/{}@{}", "a".repeat(39), "b".repeat(100), "c".repeat(100));
+        let w = <Mod as Following>::follow(a.clone()).unwrap();
+        <Mod as Following>::refresh(w.id).unwrap();
+        serve(&[]);
+        let e = state(1).error.expect("an error kept");
+        assert!(e.chars().count() <= 300 && e.starts_with(&a), "{} chars kept: {e}", e.chars().count());
+    }
+
+    #[test]
     fn ac2_a_hostile_index_quotes_none_of_its_text() {
         let evil = "\u{202E}github:bob/diary@main: spoof\n";
         let bodies = [
