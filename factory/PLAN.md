@@ -6,9 +6,13 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
-### S264: the page in Drift, the house style (PARKED)
+### S264: the page in Drift, the house style
 
-Parked by the human, 2026-12-01 ~19:55 UTC (relayed by the sync session): "Blog is a low priority thing. I would rather focus on the collective intelligence parts for now." and "I'll let you know when I want to get back to blog." No build until they say so; the spec lines (FUNCTIONAL 2.7, TECHNICAL 5.4 and 7) stay.
+Un-parked by the human, 2026-12-01 (relayed by the session that started this one): "Apologies. The
+block-based restyle is ok. I just don't want to deal with other functional issues right now." A
+restyle only: no other functional change to blog-based; a finding outside the look goes to an
+`upkeep` issue, not into this slice. (Parked earlier the same evening: "Blog is a low priority
+thing.")
 
 Sketched 2026-12-01 by the deputy, on the human's 2026-12-01 decision (spec LOG; FUNCTIONAL 2.7
 F-LOOK-1 to F-LOOK-4, TECHNICAL 5.4 and 7). Builder claude, reviewer claude (no `codex_env`). Small
