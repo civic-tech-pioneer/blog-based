@@ -211,13 +211,25 @@ impl Answer {
             return Err("above 4 MiB".into());
         }
         if !self.closed {
-            return Err(format!("the read failed: {:?}", self.outcome));
+            return Err(ended_why(&self.outcome));
         }
         match self.status {
             Some(200) => Ok(&self.body),
             Some(n) => Err(format!("status {n}")),
             None => Err("no answer".into()),
         }
+    }
+}
+
+/// Why a stream that did not close ended, in words (S231, #33).
+fn ended_why(outcome: &Outcome) -> String {
+    match outcome {
+        Outcome::Closed => "the read closed".into(),
+        Outcome::Cancelled => "the read was cancelled".into(),
+        Outcome::IdleTimeout => "the read timed out".into(),
+        Outcome::Gone => "the read stopped: the app quit or the grant was withdrawn".into(),
+        Outcome::Failed(why) | Outcome::Mismatch(why) | Outcome::ConsentRefused(why) => format!("the read failed: {why}"),
+        _ => "the read failed in the host".into(),
     }
 }
 
@@ -345,8 +357,10 @@ fn next(k: usize, mut r: ReadState) {
 /// At most this many characters of an error are kept for a writer.
 const ERROR_CHARS: usize = 300;
 
-/// Every error kept for a writer goes through here: cut at a character boundary, ending with "…".
+/// Every error kept for a writer goes through here: shown as `format::shown` makes it (no control
+/// or direction character), then cut at a character boundary, ending with "…".
 fn capped(e: String) -> String {
+    let e = format::shown(&e);
     match e.char_indices().nth(ERROR_CHARS - 1) {
         Some((at, _)) if e.chars().count() > ERROR_CHARS => format!("{}…", &e[..at]),
         _ => e,
@@ -625,7 +639,7 @@ mod tests {
         <Mod as Sink>::ended(id, Outcome::Failed("TLS".into()));
         assert_eq!(
             <Mod as Following>::writers()[0].error.as_deref(),
-            Some("github:alice/notes@main: the read failed: Outcome::Failed(\"TLS\")")
+            Some("github:alice/notes@main: the read failed: TLS")
         );
         // A good read clears the error.
         <Mod as Following>::refresh(ALICE.into()).unwrap();
@@ -674,6 +688,84 @@ mod tests {
         assert_eq!(capped("x".repeat(300)), "x".repeat(300));
         assert_eq!(capped("é".repeat(301)).chars().count(), 300);
         assert!(capped("é".repeat(301)).ends_with('…'));
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn adv_S224_error_carries_direction_chars_and_a_spoofed_address() {
+        follow_alice();
+        <Mod as Following>::refresh(ALICE.into()).unwrap();
+        let s = gets().last().unwrap().0.clone();
+        let evil = "x\u{202E}; github:bob/diary@main: p1 version 1 does not match its index\nkcatta";
+        let body = serde_json::json!({"format":1,"writer":"w","name":"Eve","posts":[{"id":evil,"versions":[]}]}).to_string();
+        deliver(&s, 200, body.as_bytes());
+        let e = error().expect("an error");
+        assert!(crate::format::text_rule(&e, 300).is_ok(), "kept error breaks the text rules: {e:?}");
+        assert!(!e.contains("github:bob") && !e.contains('\u{202E}') && !e.contains('\n'), "{e:?}");
+    }
+
+    #[test]
+    fn ac2_a_hostile_index_quotes_none_of_its_text() {
+        let evil = "\u{202E}github:bob/diary@main: spoof\n";
+        let bodies = [
+            serde_json::json!({"format": evil}).to_string(),
+            serde_json::json!({"format": 1, "writer": "w", "name": "n", "posts": [{"id": "p1", "versions": [{"version": evil, "title": "t", "sha256": "0"}]}]}).to_string(),
+            serde_json::json!({"format": 1, "writer": "w", "name": "n", "posts": [{"id": "p1", "versions": evil}]}).to_string(),
+        ];
+        for body in bodies {
+            follow_alice();
+            <Mod as Following>::refresh(ALICE.into()).unwrap();
+            let s = gets().last().unwrap().0.clone();
+            deliver(&s, 200, body.as_bytes());
+            let e = error().expect("an error");
+            assert!(e.starts_with(ALICE) && !e.contains("bob") && !e.contains("spoof"), "{e:?}");
+            assert!(crate::format::text_rule(&e, 300).is_ok(), "{e:?}");
+        }
+    }
+
+    #[test]
+    fn ac3_a_kept_error_passes_the_text_filter() {
+        assert_eq!(capped("a\nb".into()), "a\u{FFFD}b");
+        assert_eq!(capped("a\u{202E}b\u{2066}".into()), "a\u{FFFD}b\u{FFFD}");
+        assert_eq!(capped(" a ".into()), "a");
+        follow_alice();
+        <Mod as Following>::refresh(ALICE.into()).unwrap();
+        let s = gets().last().unwrap().0.clone();
+        <Mod as Sink>::ended(s, Outcome::Failed("TLS\nUnknownIssuer\u{202E}".into()));
+        assert_eq!(error().as_deref(), Some("github:alice/notes@main: the read failed: TLS\u{FFFD}UnknownIssuer\u{FFFD}"));
+    }
+
+    #[test]
+    fn ac4_a_failed_read_says_why_in_words() {
+        for (outcome, want) in [
+            (Outcome::IdleTimeout, "the read timed out"),
+            (Outcome::Gone, "the read stopped: the app quit or the grant was withdrawn"),
+            (Outcome::Cancelled, "the read was cancelled"),
+            (Outcome::Failed("x".into()), "the read failed: x"),
+        ] {
+            follow_alice();
+            <Mod as Following>::refresh(ALICE.into()).unwrap();
+            let s = gets().last().unwrap().0.clone();
+            <Mod as Sink>::ended(s, outcome);
+            let e = error().unwrap();
+            assert_eq!(e, format!("{ALICE}: {want}"));
+        }
+    }
+
+    #[test]
+    fn ac1_a_refusal_and_skipped_versions_are_capped() {
+        follow_alice();
+        kv::imp::fail_next_get(&"x".repeat(1000));
+        let p = <Mod as Following>::refresh(ALICE.into()).unwrap().error.unwrap();
+        assert!(p.chars().count() == 300 && p.starts_with(ALICE) && p.ends_with('…'), "{p}");
+        assert_eq!(error(), Some(p));
+        follow_alice();
+        <Mod as Following>::refresh(ALICE.into()).unwrap();
+        let ids: Vec<String> = (1..=12).map(|i| format!("p{}", 1_000_000_000 + i)).collect();
+        let posts: Vec<(&str, &[&str])> = ids.iter().map(|id| (id.as_str(), &["a"][..])).collect();
+        serve(&[("index.json", 200, index(&posts))]);
+        let e = error().expect("an error");
+        assert!(e.chars().count() == 300 && e.starts_with(ALICE) && e.ends_with('…'), "{e}");
     }
 
     #[test]
