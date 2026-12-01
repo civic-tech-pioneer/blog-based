@@ -706,6 +706,19 @@ mod tests {
     }
 
     #[test]
+    #[allow(non_snake_case)]
+    fn adv_S231_error_kept_by_an_earlier_build_is_shown_raw() {
+        // A writer error kept by S224's build, before errors were filtered (review S231 A1.1).
+        follow_alice();
+        let mut w = state(1);
+        w.error = Some(format!("{ALICE}: x\u{202E}\ngithub:bob/diary@main: p1 version 1 does not match its index"));
+        put_json(&key(1), &w);
+        let e = <Mod as Following>::writers()[0].error.clone().expect("an error");
+        assert!(crate::format::text_rule(&e, 300).is_ok(), "kept error shown raw: {e:?}");
+        assert!(!e.contains('\u{202E}') && !e.contains('\n'), "{e:?}");
+    }
+
+    #[test]
     fn ac2_a_hostile_index_quotes_none_of_its_text() {
         let evil = "\u{202E}github:bob/diary@main: spoof\n";
         let bodies = [
