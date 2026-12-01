@@ -643,7 +643,10 @@ change line ends. Any of these would make a follower skip the version for good (
   its output to stderr (P4.3). Step 4 runs before the push (P4.2): it reads every file that the
   committed `SHA256SUMS` lists back from the commit with `git cat-file` (a listed path missing from
   the commit, e.g. git-ignored, is `<path> is not committed: do not push`), checks them, and checks that
-  the committed `SHA256SUMS` is the one written. A failed check says what does not match and stops;
+  the committed `SHA256SUMS` is the one written. Each refusal of step 4 is followed by `nothing was
+  pushed; if step 3 made a commit, git -C "<DIR>" reset --soft HEAD~1 undoes it` (S231, #34 P2.4).
+  Step 2 checks the archive inside its temporary folder, so it prints `site.tar: OK` and no
+  temporary path. A failed check says what does not match and stops;
   the writer runs the steps again (a `publish` between `site` and `archive` fails the first check;
   its message also says to download `blog-based-site.tar` again, since an older Download given as
   `SITE_TAR` wins over `PAGE`).
@@ -672,13 +675,12 @@ change line ends. Any of these would make a follower skip the version for good (
   a path of the wrong kind under `blog-based/`, the clone's `blog-based` itself a link) and
   `adv_S222_symlink_in_clone.sh` (B4; it fails unless step 2 refuses with its message) run step 2
   on the recorded answers, and `regress_S224_steps_refuse.sh` (step 4's "<path> is not committed:
-  do not push", step 2's "download blog-based-site.tar again", step 4's unset `DIR`) runs steps 2
-  to 4 there. CI runs `run.sh` under sh, zsh and bash on macOS and under sh and bash on Linux;
-  `regress_S222` and `regress_S224` under sh, zsh and bash on macOS, sh and bash on Linux, and sh
-  on Alpine; `adv_S222` once per job, its scripts under `sh -c`; Alpine runs `run.sh` under sh. The
-  unit test `regress_s224_recorded_site_is_steps` and `steps_say_what_to_do` also pin the steps'
-  wording without a re-record. The unit test `regress_s224_recorded_site_is_steps` checks that the
-  recorded `site` answer equals `steps()`, so Linux and Alpine never replay stale steps; its copy
+  do not push", step 2's "download blog-based-site.tar again", step 4's unset `DIR`; S231: step 2's `site.tar: OK` and step 4's undo line) runs steps 2
+  to 4 there. CI runs `run.sh`, `regress_S222` and `regress_S224` under sh, zsh and bash on macOS,
+  sh and bash on Linux, and sh on Alpine; `adv_S222` once on each (step 2 under `sh -c`). The unit
+  test `steps_say_what_to_do` pins steps 1, 2 and 4's wording without a re-record;
+  `regress_s224_recorded_site_is_steps` checks that the recorded `site` answer equals `steps()`, so
+  Linux and Alpine never replay stale steps; its copy
   `logic/src/recorded_site.rs` (the build copies only `logic/`) is re-recorded with it by `run.sh`
   (`RECORD=`), and `run.sh` (`RECORDED=`) refuses a stale copy. `regress_S219_site_rs_ascii` belongs
   to the channel slice.

@@ -239,7 +239,7 @@ if [ -n "$F" ]; then cp "$F" "$t/site.tar"; else
 test -n "$P" || {{ echo "PAGE is empty: set it to the page origin, or SITE_TAR to the downloaded blog-based-site.tar" >&2; exit 1; }}
 curl -sf -X POST "$P/call" -H "Origin: $P" -H "Content-Type: application/json" -d "{{\"fn\":\"publish.archive\",\"args\":null}}" > "$t/answer" || {{ echo "cannot reach the page at $P" >&2; exit 1; }}
 grep -o "blog-based-archive:[A-Za-z0-9+/=]*" "$t/answer" | head -n 1 | cut -d: -f2 | b64d > "$t/site.tar"; fi
-echo "{archive_sha256}  $t/site.tar" | sum -c >&2 || {{ echo "the archive does not match site: run the steps again, or download blog-based-site.tar again" >&2; exit 1; }}
+(cd "$t" && echo "{archive_sha256}  site.tar" | sum -c >&2) || {{ echo "the archive does not match site: run the steps again, or download blog-based-site.tar again" >&2; exit 1; }}
 tar -tvf "$t/site.tar" > "$t/list"; test -s "$t/list"
 if grep -v "^-" "$t/list" >&2; then echo "the archive holds more than regular files" >&2; exit 1; fi
 tar -tf "$t/site.tar" > "$t/names"
@@ -256,14 +256,14 @@ while read -r p; do mkdir -p "$D/${{p%/*}}"; cp "$t/x/$p" "$D/$p"; done < "$t/mo
 echo "wrote $(wc -l < "$t/move" | tr -d " ") files into $D/blog-based" >&2"#
     );
     let compare = format!(
-        r#"set -eu; D=${{1:-}}; {sum}
-test -n "$D" || {{ echo "DIR is empty: set it to the clone" >&2; exit 1; }}
+        r#"set -eu; D=$1; {sum}
+no() {{ echo "$1" >&2; echo "nothing was pushed; if step 3 made a commit, git -C \"$D\" reset --soft HEAD~1 undoes it" >&2; exit 1; }}
 t=$(mktemp -d); trap "rm -rf \"$t\"" EXIT; cd "$D"
 git cat-file -p HEAD:blog-based/SHA256SUMS > "$t/sums"
 cut -c67- "$t/sums" > "$t/paths"
-while read -r p; do git cat-file -e "HEAD:$p" 2>/dev/null || {{ echo "$p is not committed: do not push" >&2; exit 1; }}; mkdir -p "$t/c/${{p%/*}}"; git cat-file -p "HEAD:$p" > "$t/c/$p"; done < "$t/paths"
-(cd "$t/c" && sum -c "$t/sums" >&2) || {{ echo "a committed file differs from SHA256SUMS: do not push" >&2; exit 1; }}
-cmp -s "$t/sums" blog-based/SHA256SUMS || {{ echo "the committed SHA256SUMS is not the one written: do not push" >&2; exit 1; }}
+while read -r p; do git cat-file -e "HEAD:$p" 2>/dev/null || no "$p is not committed: do not push"; mkdir -p "$t/c/${{p%/*}}"; git cat-file -p "HEAD:$p" > "$t/c/$p"; done < "$t/paths"
+(cd "$t/c" && sum -c "$t/sums" >&2) || no "a committed file differs from SHA256SUMS: do not push"
+cmp -s "$t/sums" blog-based/SHA256SUMS || no "the committed SHA256SUMS is not the one written: do not push"
 echo "the commit holds the files byte for byte" >&2"#
     );
     vec![
@@ -438,6 +438,9 @@ mod tests {
         assert!(s[1].contains("download blog-based-site.tar again"), "{}", s[1]);
         assert!(s[3].contains(r#"git cat-file -e "HEAD:$p""#) && s[3].contains("is not committed: do not push"), "{}", s[3]);
         assert!(s[3].ends_with(r#"sh "${DIR:?set DIR to the clone}""#), "{}", s[3]);
+        assert!(s[1].ends_with(r#"sh "${PAGE:-}" "${DIR:?DIR is empty: set it to the clone}" "${SITE_TAR:-}""#), "{}", s[1]);
+        assert!(s[1].contains(r#"(cd "$t" && echo "0000"#) && !s[1].contains("$t/site.tar\" | sum"), "{}", s[1]);
+        assert!(s[3].contains("nothing was pushed; if step 3 made a commit") && !s[3].contains("test -n"), "{}", s[3]);
     }
 
     #[test]

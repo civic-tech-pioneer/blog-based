@@ -4,7 +4,9 @@
 # - step 4 refuses a commit that lacks a listed file (here one that .gitignore kept out), with
 #   "<path> is not committed: do not push";
 # - step 2 names a stale Download (a changed byte inside a file): "download blog-based-site.tar again";
-# - step 4 refuses an unset DIR: "set DIR to the clone".
+# - step 4 refuses an unset DIR: "set DIR to the clone";
+# - S231 (#34 P2.4): step 2 prints "site.tar: OK", no temporary path; a step-4 refusal is followed by
+#   "nothing was pushed; if step 3 made a commit, git -C "<DIR>" reset --soft HEAD~1 undoes it".
 set -eu
 SH=${1:-sh}
 here=$(cd "$(dirname "$0")" && pwd)
@@ -28,9 +30,12 @@ git -C "$DIR" config user.email test@example.invalid; git -C "$DIR" config user.
 printf 'blog-based/posts/p2/\n' > "$DIR/.gitignore"; git -C "$DIR" add .gitignore; git -C "$DIR" commit -q -m root
 export DIR PAGE= SITE_TAR=$w/site.tar
 "$SH" -c "$(cat "$w/step2")" 2> "$w/err" || { cat "$w/err" >&2; fail "step 2"; }
+grep -qx "site.tar: OK" "$w/err" || { cat "$w/err" >&2; fail "step 2 does not say site.tar: OK"; }
+! grep -q "/site.tar" "$w/err" || { cat "$w/err" >&2; fail "step 2 prints a temporary path"; }
 "$SH" -c "$(cat "$w/step3")" 2> "$w/err" || { cat "$w/err" >&2; fail "step 3"; }
 ! "$SH" -c "$(cat "$w/step4")" 2> "$w/err" || fail "step 4 passed a commit without an ignored listed file"
 grep -qx "blog-based/posts/p2/1.txt is not committed: do not push" "$w/err" || { cat "$w/err" >&2; fail "step 4 does not name the file that is not committed"; }
+grep -qxF "nothing was pushed; if step 3 made a commit, git -C \"$DIR\" reset --soft HEAD~1 undoes it" "$w/err" || { cat "$w/err" >&2; fail "step 4 does not say how to undo step 3's commit"; }
 ! SITE_TAR=$w/changed.tar "$SH" -c "$(cat "$w/step2")" 2> "$w/err" || fail "step 2 took a changed Download"
 grep -q "download blog-based-site.tar again" "$w/err" || { cat "$w/err" >&2; fail "a stale Download is not told to download again"; }
 ! env -u DIR "$SH" -c "$(cat "$w/step4")" 2> "$w/err" || fail "step 4 ran without DIR"
