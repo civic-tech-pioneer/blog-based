@@ -14,6 +14,7 @@ let showingNewest = false; // the note says "Showing v<n>, the newest." and the 
 // follows the refreshes; a read from that one on with no writer `reading` ends the check (#33).
 let checkingFrom = 0;
 let writerReads = 0;
+let checkFailed = []; // the writers of this check whose refresh the host rejected or answered err
 const state = { id: null, latest: 0, viewing: null, editing: true, base: '' };
 
 const fail = (error) => { alertLine.textContent = (error && error.message) || String(error); };
@@ -302,7 +303,7 @@ const byAddress = (writer, error) => (error.startsWith(writer.address) ? error :
 function endCheck(list) {
   if (list.some((w) => w.reading)) return;
   checkingFrom = 0;
-  const problems = list.filter((w) => w.error).map((w) => byAddress(w, w.error));
+  const problems = list.filter((w) => w.error).map((w) => byAddress(w, w.error)).concat(checkFailed);
   $('check-note').textContent = problems.length ? 'Could not check: ' + problems.join('; ') : 'Checked.';
 }
 
@@ -333,7 +334,11 @@ $('check').addEventListener('click', async () => {
   if (list.length === 0) { note.textContent = 'No writers to check.'; return; }
   // refresh starts the read and answers at once (TECHNICAL 5.9); new versions come with `changed`.
   // A refresh that errs keeps its error on the writer: endCheck names it with the reads' (review S231 F1.1).
-  for (const writer of list) await call('following.refresh', { writer: writer.id });
+  // A refresh the host rejects (a trap, a missing grant) is named too (review S231 P2.1).
+  checkFailed = [];
+  for (const writer of list) {
+    if (await call('following.refresh', { writer: writer.id }) === null) checkFailed.push(writer.address + ': the check could not start');
+  }
   note.textContent = 'Checking… new posts show as they arrive.';
   // Reads that already ended (all failed at once) sent their `changed` before this: read now.
   checkingFrom = writerReads + 1;
