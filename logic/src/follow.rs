@@ -805,7 +805,7 @@ mod tests {
         let ids: Vec<String> = (1..=12).map(|i| format!("p{}", 1_000_000_000 + i)).collect();
         let posts: Vec<(&str, &[&str])> = ids.iter().map(|id| (id.as_str(), &["a"][..])).collect();
         serve(&[("index.json", 200, index(&posts))]);
-        let e = error().expect("an error");
+        let e = state(1).error.expect("an error kept");
         assert!(e.chars().count() == 300 && e.starts_with(ALICE) && e.ends_with('…'), "{e}");
     }
 
