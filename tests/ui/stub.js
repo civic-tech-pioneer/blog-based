@@ -38,7 +38,14 @@ window.watane = {
     if (fn === 'publish.archive') return Promise.resolve({ ok: 'blog-based-archive:' + btoa(window.__archive) });
     if (fn === 'following.follow') { const w = { id: 'w1', address: args.address, name: 'Alice', posts: [{ id: 'a1', title: '<img src=x onerror=window.__pwned=1>', version: 2 }], waiting: false, error: null }; window.__writers.push(w); return Promise.resolve({ ok: w }); }
     if (fn === 'following.writers') return Promise.resolve(window.__writers);
-    if (fn === 'following.refresh') return Promise.resolve({ ok: window.__refreshes.shift() || { kept: 0, remaining: 0, error: null } });
+    if (fn === 'following.refresh') {
+      // As the logic does: a read that starts makes its writer reading until window.__readEnds.
+      const r = window.__refreshes.shift() || { kept: 0, remaining: 0, error: null };
+      const w = window.__writers.find((x) => x.id === args.writer);
+      if (w && !r.error) w.reading = true;
+      if (w && r.error) w.error = r.error;
+      return Promise.resolve({ ok: r });
+    }
     if (fn === 'following.read') return Promise.resolve({ ok: { post: { id: args.id, version: args.version, latest: 2, title: '<img src=x onerror=window.__pwned=1>', text: '<b>body</b>' }, changed: args.version === 1 } });
     if (fn === 'posts.diff') return Promise.resolve({ ok: [] });
     return Promise.reject({ code: 'x', message: 'no ' + fn });
@@ -46,6 +53,8 @@ window.watane = {
   on(h) { handler = h; h({ type: 'changed' }); },
 };
 window.__sendChanged = () => handler({ type: 'changed' });
+// The read of writer id ends (with error, or none) and the host sends changed.
+window.__readEnds = (id, error) => { const w = window.__writers.find((x) => x.id === id); w.reading = false; w.error = error || null; handler({ type: 'changed' }); };
 window.__agentWrites = (text) => { window.__posts.p1.push(text); handler({ type: 'changed' }); };
 `;
 
