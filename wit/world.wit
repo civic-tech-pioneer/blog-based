@@ -54,9 +54,10 @@ interface publish {
 interface following {
   use posts.{summary, post};
   /// `id` is the writer id; `waiting`: a channel writer with nothing kept; `error`: why the last
-  /// read of the backend failed, none after a read that succeeded.
+  /// read of the backend failed, none after a read that succeeded; `reading`: a read started by
+  /// `refresh` has not ended yet.
   record writer { id: string, address: string, name: string, posts: list<summary>,
-                  waiting: bool, error: option<string> }
+                  waiting: bool, reading: bool, error: option<string> }
   /// A kept version; `changed`: the backend's index has since given another SHA-256 for it.
   record followed { post: post, changed: bool }
   /// `kept`: versions kept by this call; `remaining`: versions known and not kept yet;

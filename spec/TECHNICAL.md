@@ -144,9 +144,10 @@ interface publish {
 interface following {
   use posts.{summary, post};
   /// `id` is the writer id (4.2); `waiting`: a channel writer with no `writer/<k>/index` kept;
-  /// `error`: why the last read of the backend failed, none after a read that succeeded.
+  /// `error`: why the last read of the backend failed, none after a read that succeeded;
+  /// `reading`: a read started by `refresh` (in this start of the host) has not ended yet (5.9).
   record writer { id: string, address: string, name: string, posts: list<summary>,
-                  waiting: bool, error: option<string> }
+                  waiting: bool, reading: bool, error: option<string> }
   /// A kept version; `changed`: the backend's index has since given another SHA-256 for it
   /// (F-FOLLOW-7).
   record followed { post: post, changed: bool }
@@ -557,8 +558,9 @@ Realises: F-FOLLOW-*
   earlier start of the host (`host-info.generation` differs) lost its streams, so `refresh` starts
   it again.
 - The page calls `refresh` once and re-reads the writers on each `changed` message, which the host
-  sends after each `stream-sink` call that wrote; an agent calls `writers` until the posts and
-  `error` settle. `posts.write` and every other call reach the logic through the page's `/call` or
+  sends after each `stream-sink` call that wrote; an agent calls `writers` until no writer is
+  `reading`. A writer is `reading` while `read/<k>` holds a read of this start of the host (S231,
+  #33). `posts.write` and every other call reach the logic through the page's `/call` or
   MCP, whose bodies are at most 1 MiB (host 4), so a writer saves texts below 1 MiB; readers still
   accept texts up to 4 MiB (4.2).
 - A kept version is never rewritten. When an index's `sha256` for a kept version differs from the

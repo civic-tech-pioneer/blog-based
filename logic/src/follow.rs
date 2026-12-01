@@ -427,6 +427,7 @@ fn wit_writer(k: usize, id: &str) -> WitWriter {
     WitWriter {
         id: id.to_string(),
         waiting: id.starts_with("watane:") && w.posts.is_empty(),
+        reading: get_json::<ReadState>(&read_key(k)).is_some_and(|r| r.generation == kv::generation()),
         posts: w.posts.iter().map(|p| Summary { id: p.id.clone(), title: p.title.clone(), version: p.latest }).collect(),
         address: w.address,
         name: w.name,
@@ -766,6 +767,27 @@ mod tests {
         serve(&[("index.json", 200, index(&posts))]);
         let e = error().expect("an error");
         assert!(e.chars().count() == 300 && e.starts_with(ALICE) && e.ends_with('…'), "{e}");
+    }
+
+    #[test]
+    fn ac2_reading_until_the_read_ends() {
+        let reading = || <Mod as Following>::writers()[0].reading;
+        follow_alice();
+        assert!(!reading(), "never refreshed");
+        <Mod as Following>::refresh(ALICE.into()).unwrap();
+        assert!(reading());
+        serve(&[]);
+        assert!(!reading(), "a failed index ends the read");
+        <Mod as Following>::refresh(ALICE.into()).unwrap();
+        let s = gets().last().unwrap().0.clone();
+        deliver(&s, 200, &index(&[("p1", &["a"])]));
+        assert!(reading(), "a text is in flight");
+        let t = gets().last().unwrap().0.clone();
+        deliver(&t, 200, b"a");
+        assert!(!reading(), "the last text ends the read");
+        <Mod as Following>::refresh(ALICE.into()).unwrap();
+        kv::imp::GENERATION.with(|g| *g.borrow_mut() = 2);
+        assert!(!reading(), "a read of an earlier host start is lost");
     }
 
     #[test]
