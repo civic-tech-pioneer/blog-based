@@ -124,7 +124,10 @@ test "$n" = 7 || fail "$n files committed, not 7"
 git -C "$DIR" cat-file -p HEAD:blog-based/posts/p1/1.txt | grep -c "$(printf '\r')\$" | grep -qx 2502 \
   || fail "the CRLF text lost its CRs"
 python3 -I "$w/oracle.py" "$DIR" "$w" || fail "the oracle disagrees with the commit"
-git -C "$DIR" cat-file -p HEAD:blog-based/posts/p3/1.txt | grep -qx '[$]Id[$]' || fail "the \$Id\$ line was expanded"
+# git's ident collapses `$Id: ... $` to `$Id$` on commit, so only a checkout shows whether the
+# root `*.txt ident` applies under blog-based/ (it must not: blog-based/.gitattributes says -ident).
+rm "$DIR/blog-based/posts/p3/1.txt"; git -C "$DIR" checkout -q -- blog-based/posts/p3/1.txt
+grep -qx '[$]Id[$]' "$DIR/blog-based/posts/p3/1.txt" || fail "*.txt ident applies under blog-based/"
 # The premise of the $Id$ check: without blog-based/.gitattributes, `*.txt ident` expands it.
 clone ident; printf '$Id$\n' > "$DIR/t.txt"; git -C "$DIR" add t.txt; git -C "$DIR" commit -q -m t
 rm "$DIR/t.txt"; git -C "$DIR" checkout -q -- t.txt
