@@ -543,7 +543,12 @@ Realises: F-FOLLOW-*
   does not match is skipped and named, and the read goes on (4.2). When nothing is queued or in
   flight, the read ends: `error` names the skipped versions (at most 10, the rest counted), or is
   none. Every `error` kept for a writer holds at most 300 characters, cut with `…`, since a hostile
-  index's rule or parse message can copy much of its text (S224, #29).
+  index's rule or parse message can copy much of its text (S224, #29). It quotes no text of the
+  index: a bad post id is named by its place (`post <n> of index.json has a bad id`), a `format`
+  that is not a number is named so, and a parse message keeps no string value it would quote; and
+  each character that watane's text rules refuse (a control or direction character, from a host's
+  message too) becomes U+FFFD (S231, #32). A stream that ends without closing is named in words
+  (`the read failed: <why>`, `the read timed out`), never as debug text (#33).
 - Each call stays within watane's limits (host 6.2) by construction: an `items` call writes at
   most one batch of the host (1 MiB); the index's `ended` writes the index (at most 4 MiB) and
   `writer/<k>` (at most 5 MiB); a text's `ended` writes one text (at most 4 MiB) with its hash and
@@ -690,7 +695,7 @@ named here gets the adversary):
 
 | Id | Boundary | Attacker | Holds it | Files |
 |---|---|---|---|---|
-| B1 | untrusted network content into state: what a GitHub repository (or GitHub) answers becomes kept versions only through 4.2's reader rules, the 4 MiB body cap, the SHA-256 of each text, and keep-first | a followed writer, anyone who can push to her repository, or GitHub | `items` caps a body at 4 MiB and cancels the stream; `index_ended` writes nothing of an index that fails the rules; `keep` writes a version once; each call's writes stay within 5.9's per-call limits (an `items` call at most one 1 MiB batch; an index's `ended` the index, at most 4 MiB, and `writer/<k>`, at most 5 MiB; a text's `ended` one text of at most 4 MiB with its hash and title); a kept `error` is capped at 300 characters | `logic/src/follow.rs`, `logic/src/format.rs`, `logic/src/kv.rs` |
+| B1 | untrusted network content into state: what a GitHub repository (or GitHub) answers becomes kept versions only through 4.2's reader rules, the 4 MiB body cap, the SHA-256 of each text, and keep-first | a followed writer, anyone who can push to her repository, or GitHub | `items` caps a body at 4 MiB and cancels the stream; `index_ended` writes nothing of an index that fails the rules; `keep` writes a version once; each call's writes stay within 5.9's per-call limits (an `items` call at most one 1 MiB batch; an index's `ended` the index, at most 4 MiB, and `writer/<k>`, at most 5 MiB; a text's `ended` one text of at most 4 MiB with its hash and title); a kept `error` is capped at 300 characters, quotes no index text and holds no control or direction character (S231, #32) | `logic/src/follow.rs`, `logic/src/format.rs`, `logic/src/kv.rs` |
 | B2 | followed text, names and titles into the page: shown as text, never as HTML | the same | `textContent` only; a writer shown by address, the name apart as her claim | `ui/app.js`, `ui/index.html` |
 | B3 | what leaves the machine: `site` and `archive` hold only published versions (F-PUB-3); requests go only to `raw.githubusercontent.com` (the grant), at URLs built from a parsed address and ids and versions that passed 4.2's rules | a caller of the mod, a hostile index (ids and versions in URLs) | `collect` reads versions 1 to `published/<id>`; `raw_url` from a parsed `Repo`; the host refuses other hosts | `logic/src/publish.rs`, `logic/src/format.rs`, `logic/src/follow.rs`, `mod.toml`, `wit/world.wit` |
 | B4 | the steps run on the writer's machine with her rights: they write only `blog-based/` files that pass both checks, and nothing else | a changed archive between `site` and the fetch, or a hostile build's archive | the listing, path and `SHA256SUMS` checks of 5.11, and no link or path of another kind where step 2 writes, before any write; scripts quoted for any shell | `logic/src/publish.rs`, `logic/src/codec.rs`, `tests/delivery/` |
@@ -746,8 +751,6 @@ Not protected:
   R3.2).
 - a post pack, or a GitHub repository, can answer much or slowly; the read then fails within the
   fuel and time limits and keeps what was kept.
-- a kept error may quote a hostile index's refused text (at most 300 characters, shown as text
-  under that writer) (review S224 A1.1; #32).
 - GitHub Pages renders a published text that starts with front matter (`---`): people who read it on
   Pages see it rendered; followers read the raw bytes (4.2, #17 P4.5).
 - a read in flight holds its body chunks in state until its stream ends; a stream the host never

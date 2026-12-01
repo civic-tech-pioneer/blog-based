@@ -168,15 +168,17 @@ pub(crate) fn check_id(id: &str) -> bool {
     }
 }
 
+/// A character watane's text rules refuse: a control or a direction character.
+fn refused(c: char) -> bool {
+    c.is_control()
+        || matches!(c, '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+}
+
 pub(crate) fn text_rule(value: &str, max: usize) -> Result<(), &'static str> {
     let count = value.chars().count();
     if count < 1 || count > max {
         return Err("invalid character count");
     }
-    let refused = |c: char| {
-        c.is_control()
-            || matches!(c, '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
-    };
     if value.chars().any(refused) {
         return Err("control or direction character refused");
     }
@@ -186,6 +188,29 @@ pub(crate) fn text_rule(value: &str, max: usize) -> Result<(), &'static str> {
     Ok(())
 }
 
+/// Text to show that may hold what others wrote (a host's or a stream's message): each character
+/// that `text_rule` refuses becomes U+FFFD, and the ends are trimmed (S231, #32).
+pub(crate) fn shown(text: &str) -> String {
+    text.chars().map(|c| if refused(c) { '\u{FFFD}' } else { c }).collect::<String>().trim().to_string()
+}
+
+/// A serde message without the string value it may quote (`invalid type: string "…", expected
+/// …`), so an index cannot put its own text into its writer's error (S231, #32).
+fn unquoted(e: &serde_json::Error) -> String {
+    let msg = e.to_string();
+    for kind in ["invalid type", "invalid value"] {
+        if let Some(rest) = msg.strip_prefix(&format!("{kind}: string \"")) {
+            if let Some(at) = rest.rfind("\", expected ") {
+                return format!("{kind}: a string, expected {}", &rest[at + 12..]);
+            }
+        }
+    }
+    if msg.contains('"') {
+        return "it does not have the published shape".into();
+    }
+    msg
+}
+
 pub(crate) fn read_index(writer: &str, json: &[u8]) -> Result<Index, String> {
     let fail = |what: String| Err(format!("{writer}: {what}"));
     if json.len() > MAX_BYTES {
@@ -193,14 +218,16 @@ pub(crate) fn read_index(writer: &str, json: &[u8]) -> Result<Index, String> {
     }
     let value: serde_json::Value = match serde_json::from_slice(json) {
         Ok(v) => v,
-        Err(e) => return fail(format!("index.json is not valid: {e}")),
+        Err(e) => return fail(format!("index.json is not valid: {}", unquoted(&e))),
     };
-    if let Some(n) = value.get("format").filter(|n| n.as_u64() != Some(1)) {
-        return Err(format!("{writer} publishes format {n}"));
+    match value.get("format") {
+        Some(n) if !n.is_number() => return fail("index.json is not valid: format is not a number".into()),
+        Some(n) if n.as_u64() != Some(1) => return Err(format!("{writer} publishes format {n}")),
+        _ => {}
     }
     let index: Index = match serde_json::from_value(value) {
         Ok(i) => i,
-        Err(e) => return fail(format!("index.json is not valid: {e}")),
+        Err(e) => return fail(format!("index.json is not valid: {}", unquoted(&e))),
     };
     if index.posts.len() > MAX_POSTS {
         return fail("more than 10 000 posts".into());
@@ -209,10 +236,11 @@ pub(crate) fn read_index(writer: &str, json: &[u8]) -> Result<Index, String> {
         return fail(format!("the name breaks watane's text rules: {rule}"));
     }
     let mut seen = std::collections::BTreeSet::new();
-    for post in &index.posts {
+    for (i, post) in index.posts.iter().enumerate() {
         let id = &post.id;
         if !check_id(id) {
-            return fail(format!("bad post id {id}"));
+            // Named by its place: the id is the index's own text (S231, #32).
+            return fail(format!("post {} of index.json has a bad id", i + 1));
         }
         if !seen.insert(id.as_str()) {
             return fail(format!("post {id} appears twice"));
@@ -329,8 +357,12 @@ mod tests {
     #[test]
     fn ac3_refusals() {
         assert_eq!(read_with(|v| v["format"] = 2.into()), "w publishes format 2");
+        assert_eq!(read_with(|v| v["format"] = "2".into()), "w: index.json is not valid: format is not a number");
+        assert_eq!(read_with(|v| v["posts"][1]["id"] = "x".into()), "w: post 2 of index.json has a bad id");
+        let e = read_with(|v| v["posts"][0]["versions"][0]["version"] = "evil\u{202E}".into());
+        assert_eq!(e, "w: index.json is not valid: invalid type: a string, expected u32");
         for id in ["p0", "p01", "p4294967296", "x1", "p", "p-1"] {
-            assert_eq!(read_with(|v| v["posts"][0]["id"] = id.into()), format!("w: bad post id {id}"));
+            assert_eq!(read_with(|v| v["posts"][0]["id"] = id.into()), "w: post 1 of index.json has a bad id", "{id}");
         }
         assert_eq!(read_with(|v| v["posts"][0]["versions"][1]["version"] = 3.into()), "w: post p2 versions are not 1 to n");
         assert_eq!(read_with(|v| v["posts"][0]["versions"][0]["sha256"] = "ABC".into()), "w: bad sha256 for p2 version 1");
@@ -382,6 +414,13 @@ mod tests {
         assert!(text_rule("a\u{202F}b", 9).is_ok());
         assert_eq!(text_rule(" a", 9), Err("leading or trailing whitespace refused"));
         assert_eq!(text_rule("a\u{3000}", 9), Err("leading or trailing whitespace refused"));
+    }
+
+    #[test]
+    fn ac3_shown_replaces_what_text_rule_refuses() {
+        assert_eq!(shown("a\nb\u{202E}c"), "a\u{FFFD}b\u{FFFD}c");
+        assert_eq!(shown("  a\u{202F}b "), "a\u{202F}b");
+        assert_eq!(shown("\u{0}"), "\u{FFFD}");
     }
 
     #[test]
