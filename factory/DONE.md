@@ -110,3 +110,19 @@ Outcomes: each issue's check holds in CI on macOS and Linux and on the real prev
 Touches: `logic/src/publish.rs` (steps), `ui/app.js`, `tests/delivery/`, `tests/ui/`, `.github/workflows/`, `spec/TECHNICAL.md` (5.8, 5.11, 6 B1). Constraints: no change to the published format or WIT; step changes re-record `tests/delivery/recorded/site.json`. Protects: #16 *guard*, the rest *polish*. Boundary: TECHNICAL 6 B4 (step 2) and followed text (#29): the adversary runs.
 
   Merged 2026-12-01 ~04:30 UTC by Deputy Paper (PR #31, rebase; builder claude, reviewer claude (no codex_env); r1 3/7, r2 0/4 approve; ~5 h in flight). Digest: Alice's publish steps now refuse an uncommitted listed file, a stale Download and an unset DIR, and say what to do; a hostile index can no longer flood the page with an error (capped), and the $Id$ check catches a missing -ident. User-sim ACCEPTED; adversary HELD. A1.1 in TECHNICAL 6 Not protected (#32). Polish #33, #34.
+
+### S231: upkeep, the hostile index's error text and S224's page polish (#32, #33, #34)
+
+Sketched 2026-12-01 04:35 UTC by Deputy Paper. Builder claude by rule 3 (last two: watane S229 codex, S230 codex), reviewer claude (no codex_env). Exempt from size: upkeep lane. Nothing else in flight here. spec-check not run: the spec edits are the two lines the issues name (TECHNICAL 6 Not protected A1.1 removed when #32 is fixed; 5.11 wording from P2.3).
+
+Issues, guards first: #32 (a writer's kept error quotes a hostile index's raw text: U+202E, newlines, a fake address line), #34 (S224 r2 polish P2.1 to P2.4), #33 (S224 page polish: Check note, default name, debug text).
+
+Outcomes:
+1. A hostile index whose post id or fields carry direction characters, newlines or a fake address line leaves its writer an error that shows none of them (the review's red test `adv_S224_error_carries_direction_chars_and_a_spoofed_address` passes); TECHNICAL 6 no longer lists A1.1.
+2. Removing `capped` at any call site in `logic/src/follow.rs` fails a test; step 2's `${DIR:?}` is pinned; 5.11 says what CI runs, as P2.3 words it.
+3. On the real page: when every read fails the Check note says it could not check; it stays until the last read ends; a writer with no name yet shows no "calls themselves <address>"; a failed read shows words, not Rust debug text.
+4. The PR body lists `Fixes #32`, `Fixes #33`, `Fixes #34`; CI green (gate, linux, macos, page).
+
+Touches: `logic/src/` (format, follow), `ui/`, the publish steps' script and `tests/delivery/`, `spec/TECHNICAL.md` 5.11 and 6. Protects: *guard* (#32, display of a hostile index's text), *polish* (#33, #34). Boundary: TECHNICAL 6 (B2 display): the adversary runs on outcome 1.
+
+  Merged 2026-12-01 ~07:55 UTC by Deputy Rock (PR #36, rebase; builder claude, reviewer claude (no codex_env); r1 2/4, r2 1/2, r3 1/2 cut by Scissors, r4 0/1 approve; ~3.4 h in flight). Digest: a hostile or failing index shows bounded, worded errors on the follow page; fixes #32 #33 #34. Polish: #37.
