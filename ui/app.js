@@ -332,12 +332,8 @@ $('check').addEventListener('click', async () => {
   if (!list) return;
   if (list.length === 0) { note.textContent = 'No writers to check.'; return; }
   // refresh starts the read and answers at once (TECHNICAL 5.9); new versions come with `changed`.
-  const problems = [];
-  for (const writer of list) {
-    const r = await call('following.refresh', { writer: writer.id });
-    if (r && r.error) problems.push(byAddress(writer, r.error));
-  }
-  if (problems.length) { note.textContent = 'Could not check: ' + problems.join('; '); readWriters(); return; }
+  // A refresh that errs keeps its error on the writer: endCheck names it with the reads' (review S231 F1.1).
+  for (const writer of list) await call('following.refresh', { writer: writer.id });
   note.textContent = 'Checking… new posts show as they arrive.';
   // Reads that already ended (all failed at once) sent their `changed` before this: read now.
   checkingFrom = writerReads + 1;
