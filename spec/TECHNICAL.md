@@ -644,7 +644,8 @@ change line ends. Any of these would make a follower skip the version for good (
   files and `SHA256SUMS` into `$DIR/blog-based`. No check ends in a pipe into `tar`, and each writes
   its output to stderr (P4.3). Step 4 runs before the push (P4.2): it reads every file that the
   committed `SHA256SUMS` lists back from the commit with `git cat-file` (a listed path missing from
-  the commit, e.g. git-ignored, is `<path> is not committed: do not push`), checks them, and checks that
+  the commit, e.g. git-ignored, is `<path> is not committed: do not push`; `SHA256SUMS` itself missing
+  is `blog-based/SHA256SUMS is not committed: do not push`, review S231 P1.3), checks them, and checks that
   the committed `SHA256SUMS` is the one written. Each refusal of step 4 is followed by `nothing was
   pushed; if step 3 made a commit, git -C "<DIR>" reset --soft HEAD~1 undoes it` (S231, #34 P2.4).
   Step 2 checks the archive inside its temporary folder, so it prints `site.tar: OK` and no

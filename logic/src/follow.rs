@@ -97,6 +97,7 @@ impl Guest for Mod {
         let repo = match format::parse_address(&w.address) {
             Ok(Writer::Github(repo)) => repo,
             _ => {
+                // capped keeps one path for every kept error; this constant is short (review S231 P1.4).
                 w.error = Some(capped(CHANNEL_LATER.into()));
                 put_json(&key(k), &w);
                 return Ok(Progress { kept: 0, remaining: 0, error: w.error });
@@ -224,7 +225,6 @@ impl Answer {
 /// Why a stream that did not close ended, in words (S231, #33).
 fn ended_why(outcome: &Outcome) -> String {
     match outcome {
-        Outcome::Closed => "the read closed".into(),
         Outcome::Cancelled => "the read was cancelled".into(),
         Outcome::IdleTimeout => "the read timed out".into(),
         Outcome::Gone => "the read stopped: the app quit or the grant was withdrawn".into(),
