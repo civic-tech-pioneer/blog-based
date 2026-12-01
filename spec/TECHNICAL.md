@@ -660,9 +660,14 @@ change line ends. Any of these would make a follower skip the version for good (
   (`tests/delivery/serve.py`). `tests/delivery/regress_S222_step2_refuses.sh` (the Download as
   `SITE_TAR`, a changed Download, an empty `DIR` or `PAGE`, a page that cannot be reached, a link or
   a path of the wrong kind under `blog-based/`, the clone's `blog-based` itself a link) and
-  `adv_S222_symlink_in_clone.sh` (B4; it requires step 2's refusal message, so it cannot pass
-  without testing) run step 2 on the recorded answers, under sh, zsh and bash on macOS and under sh
-  and bash on Linux and Alpine. The unit test `regress_s224_recorded_site_is_steps` checks that the
+  `adv_S222_symlink_in_clone.sh` (B4; it fails unless step 2 refuses with its message) run step 2
+  on the recorded answers, and `regress_S224_steps_refuse.sh` (step 4's "<path> is not committed:
+  do not push", step 2's "download blog-based-site.tar again", step 4's unset `DIR`) runs steps 2
+  to 4 there. CI runs `run.sh` under sh, zsh and bash on macOS and under sh and bash on Linux;
+  `regress_S222` and `regress_S224` under sh, zsh and bash on macOS, sh and bash on Linux, and sh
+  on Alpine; `adv_S222` once per job, its scripts under `sh -c`; Alpine runs `run.sh` under sh. The
+  unit test `regress_s224_recorded_site_is_steps` and `steps_say_what_to_do` also pin the steps'
+  wording without a re-record. The unit test `regress_s224_recorded_site_is_steps` checks that the
   recorded `site` answer equals `steps()`, so Linux and Alpine never replay stale steps; its copy
   `logic/src/recorded_site.rs` (the build copies only `logic/`) is re-recorded with it by `run.sh`
   (`RECORD=`), and `run.sh` (`RECORDED=`) refuses a stale copy. `regress_S219_site_rs_ascii` belongs
@@ -741,6 +746,8 @@ Not protected:
   R3.2).
 - a post pack, or a GitHub repository, can answer much or slowly; the read then fails within the
   fuel and time limits and keeps what was kept.
+- a kept error may quote a hostile index's refused text (at most 300 characters, shown as text
+  under that writer) (review S224 A1.1; #32).
 - GitHub Pages renders a published text that starts with front matter (`---`): people who read it on
   Pages see it rendered; followers read the raw bytes (4.2, #17 P4.5).
 - a read in flight holds its body chunks in state until its stream ends; a stream the host never
