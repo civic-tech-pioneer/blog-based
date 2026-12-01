@@ -592,6 +592,8 @@ no claim (S231, #33). The Check action says "No writers to check." with none fol
 or "Checking…" until no writer is `reading`; then "Could not check: …" (by address) for each writer
 with an `error`, whether its `refresh` or its read left it, or "Checked." (S231, #33; review S231
 F1.1: a writer whose `refresh` errs, such as a channel writer, does not end the others' check).
+A writer whose index lists many posts holds "Checking…" until its reads end, so a hostile index
+can delay the note for the other writers; this is availability only (review S231 A1.2).
 
 ### 5.11 Delivering the files
 
