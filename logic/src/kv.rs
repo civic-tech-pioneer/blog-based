@@ -96,3 +96,11 @@ pub(crate) fn get_json<T: DeserializeOwned>(key: &str) -> Option<T> {
 pub(crate) fn put_json<T: Serialize>(key: &str, value: &T) {
     put(key, &serde_json::to_vec(value).expect("state values encode"));
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn p3_1_a_start_error_is_not_debug_text() {
+        assert!(!include_str!("kv.rs").contains(concat!("{e", ":?}")));
+    }
+}
