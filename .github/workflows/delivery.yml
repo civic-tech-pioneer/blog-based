@@ -26,6 +26,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
         with:
           persist-credentials: false
       - name: watane-dev from watane's release
@@ -67,12 +68,15 @@ jobs:
 
   linux:
     runs-on: ubuntu-latest
+    # Each step has its own timeout, so a stuck step ends with its log (#16).
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
         with:
           persist-credentials: false
       - name: delivery steps on GNU tools, recorded answers
+        timeout-minutes: 5
         run: |
           python3 tests/delivery/serve.py tests/delivery/recorded 8765 &
           sleep 1
@@ -83,6 +87,7 @@ jobs:
           done
           tests/delivery/adv_S222_symlink_in_clone.sh
       - name: delivery steps on Alpine (busybox, sha256sum and no shasum)
+        timeout-minutes: 5
         run: |
           docker run --rm -v "$PWD:/w" -w /w alpine:3.20 sh -c '
             apk add -q git curl python3 >/dev/null &&
