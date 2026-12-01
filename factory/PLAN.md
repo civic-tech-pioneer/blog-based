@@ -6,16 +6,6 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
-### S224: upkeep, S222's follow-ups and the macOS gate hang (#16, #21 to #29, #14)
-
-Sketched 2026-11-30 23:10 UTC by Deputy Scissors. Builder claude, reviewer claude (no `codex_env`; rule 3 would give Codex). Exempt from size (upkeep). The main line (the channel half, post packs) waits on blog-based's first published release (Waiting on the human). Gate scan: the channel half needs that release; the derived-work slice needs BB-SOURCES (both under Waiting). spec-check not run: upkeep, issue-scoped spec lines only (#28, #26).
-
-Issues, guard first: #16 (factory gate on macOS hangs and is cancelled), #21 (the symlink adversary test must fail when step 2 never ran), then #22 to #29 and #14.
-
-Outcomes: each issue's check holds in CI on macOS and Linux and on the real preview; the PR body lists `Fixes #n` for each, or closes one already fixed on `main` with its commit; the B4 link checks run on macOS too (#26); CI green.
-
-Touches: `logic/src/publish.rs` (steps), `ui/app.js`, `tests/delivery/`, `tests/ui/`, `.github/workflows/`, `spec/TECHNICAL.md` (5.8, 5.11, 6 B1). Constraints: no change to the published format or WIT; step changes re-record `tests/delivery/recorded/site.json`. Protects: #16 *guard*, the rest *polish*. Boundary: TECHNICAL 6 B4 (step 2) and followed text (#29): the adversary runs.
-
 ## Done
 
 In `factory/DONE.md`.
