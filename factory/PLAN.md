@@ -4,6 +4,21 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
+### S231: upkeep, the hostile index's error text and S224's page polish (#32, #33, #34)
+
+Sketched 2026-12-01 04:35 UTC by Deputy Paper. Builder claude by rule 3 (last two: watane S229 codex, S230 codex), reviewer claude (no codex_env). Exempt from size: upkeep lane. Nothing else in flight here. spec-check not run: the spec edits are the two lines the issues name (TECHNICAL 6 Not protected A1.1 removed when #32 is fixed; 5.11 wording from P2.3).
+
+Issues, guards first: #32 (a writer's kept error quotes a hostile index's raw text: U+202E, newlines, a fake address line), #34 (S224 r2 polish P2.1 to P2.4), #33 (S224 page polish: Check note, default name, debug text).
+
+Outcomes:
+1. A hostile index whose post id or fields carry direction characters, newlines or a fake address line leaves its writer an error that shows none of them (the review's red test `adv_S224_error_carries_direction_chars_and_a_spoofed_address` passes); TECHNICAL 6 no longer lists A1.1.
+2. Removing `capped` at any call site in `logic/src/follow.rs` fails a test; step 2's `${DIR:?}` is pinned; 5.11 says what CI runs, as P2.3 words it.
+3. On the real page: when every read fails the Check note says it could not check; it stays until the last read ends; a writer with no name yet shows no "calls themselves <address>"; a failed read shows words, not Rust debug text.
+4. The PR body lists `Fixes #32`, `Fixes #33`, `Fixes #34`; CI green (gate, linux, macos, page).
+
+Touches: `logic/src/` (format, follow), `ui/`, the publish steps' script and `tests/delivery/`, `spec/TECHNICAL.md` 5.11 and 6. Protects: *guard* (#32, display of a hostile index's text), *polish* (#33, #34). Boundary: TECHNICAL 6 (B2 display): the adversary runs on outcome 1.
+
+
 ## Sketched
 
 ## Done
