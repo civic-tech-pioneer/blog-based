@@ -9,6 +9,8 @@ main > h1 { margin: 0; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .fields { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); margin-bottom: var(--space-4); }
 .fields .field { flex: 1 1 10rem; }
+/* The alert line sits on a solid Drift surface, never on bare aurora (4.5:1 in both themes). */
+#error { background: var(--surface); padding: var(--space-2) var(--space-3); border-radius: var(--r-sm); border-left: 3px solid var(--danger); }
 #error:empty { display: none; }
 
 /* The posts: one button per post, the open one marked by weight and a bar, not by colour alone. */
@@ -31,7 +33,7 @@ pre:empty { display: none; }
 #diff .removed { background: color-mix(in srgb, var(--danger) 14%, var(--surface)); border-left-color: var(--danger); }
 
 /* Followed writers. */
-.writer { padding-top: var(--space-3); margin-top: var(--space-3); border-top: 1px solid var(--line); }
+.writer { overflow-wrap: anywhere; padding-top: var(--space-3); margin-top: var(--space-3); border-top: 1px solid var(--line); }
 .writer:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
 .writer .address { font-size: 13px; }
 .writer .claim { color: var(--muted); }
