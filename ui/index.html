@@ -4,60 +4,71 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Blog based</title>
+<link rel="stylesheet" href="drift.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<main>
 <h1>Blog based</h1>
-<p id="error" role="alert"></p>
+<p id="error" class="err" role="alert"></p>
 <div class="layout">
-  <section aria-label="Posts">
+  <section aria-label="Posts" class="card">
     <h2>Posts</h2>
     <button id="new" type="button">New post</button>
-    <p id="empty" hidden>No posts yet.</p>
+    <p id="empty" class="hint" hidden>No posts yet.</p>
     <ul id="posts"></ul>
   </section>
-  <section aria-label="Editor">
-    <h2 id="heading">New post</h2>
-    <label for="versions">Version</label>
-    <select id="versions" disabled></select>
-    <textarea id="text" rows="14" aria-label="Post text (markdown)"></textarea>
-    <p id="note" role="status"></p>
-    <button id="save" type="button">Save</button>
-    <h2>Compare</h2>
-    <label for="from">From</label> <select id="from" disabled></select>
-    <label for="to">to</label> <select id="to" disabled></select>
-    <button id="compare" type="button" disabled>Compare</button>
-    <pre id="diff" aria-label="Differences"></pre>
-  </section>
+  <div class="stack">
+    <section aria-label="Editor" class="card">
+      <h2 id="heading">New post</h2>
+      <div class="row">
+        <label for="versions" class="lbl">Version</label>
+        <select id="versions" class="num" disabled></select>
+      </div>
+      <textarea id="text" rows="14" aria-label="Post text (markdown)"></textarea>
+      <p id="note" class="hint" role="status"></p>
+      <button id="save" class="pri" type="button">Save</button>
+    </section>
+    <section aria-label="Compare" class="card">
+      <h2>Compare</h2>
+      <div class="row">
+        <label for="from" class="lbl">From</label> <select id="from" class="num" disabled></select>
+        <label for="to" class="lbl">to</label> <select id="to" class="num" disabled></select>
+        <button id="compare" class="pri" type="button" disabled>Compare</button>
+      </div>
+      <pre id="diff" aria-label="Differences"></pre>
+    </section>
+  </div>
 </div>
-<section aria-label="Publish" id="publish">
+<section aria-label="Publish" id="publish" class="card">
   <h2>Publish</h2>
   <p id="backend"></p>
-  <form id="choose">
-    <label for="owner">GitHub owner</label> <input id="owner" required>
-    <label for="repo">Repo</label> <input id="repo" required>
-    <label for="branch">Branch</label> <input id="branch" value="main" required>
-    <label for="name">Name</label> <input id="name" required>
+  <form id="choose" class="fields">
+    <div class="field"><label for="owner">GitHub owner</label> <input id="owner" required></div>
+    <div class="field"><label for="repo">Repo</label> <input id="repo" required></div>
+    <div class="field"><label for="branch">Branch</label> <input id="branch" value="main" required></div>
+    <div class="field"><label for="name">Name</label> <input id="name" required></div>
     <button type="submit">Choose GitHub</button>
   </form>
-  <p><button id="publish-now" type="button" disabled>Publish</button> <span id="publish-note" role="status"></span></p>
-  <p><button id="site" type="button">Get the files</button> <button id="download" type="button">Download</button></p>
-  <p id="site-summary" role="status"></p>
+  <p class="row"><button id="publish-now" class="pri" type="button" disabled>Publish</button> <span id="publish-note" role="status"></span></p>
+  <p class="row"><button id="site" type="button">Get the files</button> <button id="download" type="button">Download</button></p>
+  <p id="site-summary" class="hint" role="status"></p>
   <pre id="steps" aria-label="Steps for your agent" hidden></pre>
 </section>
-<section aria-label="Following" id="following">
+<section aria-label="Following" id="following" class="card">
   <h2>Following</h2>
-  <form id="follow">
-    <label for="address">Address</label> <input id="address" required>
+  <form id="follow" class="fields">
+    <div class="field"><label for="address">Address</label> <input id="address" required></div>
     <button type="submit">Follow</button>
   </form>
-  <p><button id="check" type="button">Check for new posts</button> <span id="check-note" role="status"></span></p>
-  <p id="no-writers" hidden>Not following anyone yet.</p>
+  <p class="row"><button id="check" class="pri" type="button">Check for new posts</button> <span id="check-note" role="status"></span></p>
+  <p id="no-writers" class="hint" hidden>Not following anyone yet.</p>
   <ul id="writers"></ul>
   <h3 id="followed-heading" hidden></h3>
-  <p id="followed-note" role="status"></p>
+  <p id="followed-note" class="hint" role="status"></p>
   <pre id="followed-text" aria-label="Followed post (read-only)" hidden></pre>
 </section>
+</main>
 <script src="/watane.js"></script>
 <script src="app.js"></script>
 </body>

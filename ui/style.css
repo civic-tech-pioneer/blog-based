@@ -1,24 +1,40 @@
-:root { color-scheme: light dark; --add-bg: #d4f4d9; --add-fg: #0b4a1a; --del-bg: #fbd9d9; --del-fg: #7a1010; }
-@media (prefers-color-scheme: dark) {
-  :root { --add-bg: #12351c; --add-fg: #a6f0b5; --del-bg: #4a1818; --del-fg: #ffb3b3; }
-}
-body { font-family: system-ui, sans-serif; max-width: 60rem; margin: 0 auto; padding: 0 16px 2rem; line-height: 1.4; }
-.layout { display: flex; flex-wrap: wrap; gap: 1.5rem; }
-.layout > section:first-child { flex: 1 1 14rem; }
-.layout > section:last-child { flex: 3 1 24rem; min-width: 0; }
-ul { list-style: none; padding: 0; }
-li button { width: 100%; text-align: left; margin: 2px 0; }
-li button[aria-current="true"] { font-weight: bold; }
-.v { opacity: .7; margin-left: .5em; }
-textarea { display: block; width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace; margin: .5rem 0; }
-#error { color: var(--del-fg); background: var(--del-bg); padding: 0 .5em; }
+/* What blog-based adds to Drift (drift.css, linked first; TECHNICAL 5.4): the layout of its views
+   and the difference's added and removed lines. Drift's tokens only: no colours, fonts or url() here. */
+main { max-width: 64rem; margin: 0 auto; display: grid; gap: var(--space-4); }
+main > h1 { margin: 0; }
+.layout { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: start; }
+.layout > .card { flex: 1 1 14rem; }
+.stack { flex: 3 1 24rem; min-width: 0; display: grid; gap: var(--space-4); }
+.card > :last-child { margin-bottom: 0; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.fields { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); margin-bottom: var(--space-4); }
+.fields .field { flex: 1 1 10rem; }
 #error:empty { display: none; }
-#diff { white-space: pre-wrap; overflow-x: auto; }
-#diff div { padding: 0 .4em; }
-#diff .added { background: var(--add-bg); color: var(--add-fg); }
-#diff .removed { background: var(--del-bg); color: var(--del-fg); }
-section#publish, section#following { margin-top: 1.5rem; }
-input { margin-right: .5em; }
-#steps, #followed-text { white-space: pre-wrap; overflow-x: auto; }
-.writer { margin-bottom: 1rem; }
-.writer li button { width: auto; }
+
+/* The posts: one button per post, the open one marked by weight and a bar, not by colour alone. */
+ul { list-style: none; padding: 0; margin: var(--space-3) 0 0; }
+#posts { display: grid; gap: var(--space-1); }
+#posts button { width: 100%; justify-content: space-between; text-align: left; white-space: normal; padding-block: var(--space-2); line-height: 1.3; }
+#posts button[aria-current="true"] { font-weight: 600; background: var(--surface-2); box-shadow: inset 3px 0 0 var(--accent), 0 0 0 1px var(--line-strong); }
+.v { font-family: var(--f-mono); font-size: 12px; color: var(--muted); }
+
+textarea { display: block; width: 100%; font-family: var(--f-mono); line-height: 1.5; margin: var(--space-3) 0; resize: vertical; }
+textarea[readonly] { background: var(--surface-2); }
+
+/* Text blocks: the difference, the agent's steps and a followed post. */
+pre { font: 13px/1.5 var(--f-mono); white-space: pre-wrap; overflow-wrap: anywhere; margin: var(--space-3) 0 0;
+  padding: var(--space-3); border-radius: var(--r-sm); background: var(--surface); border: 1px solid var(--line); }
+pre:empty { display: none; }
+/* Each line carries its sign ("+ ", "- ") in its text (app.js); the tint and edge only repeat it. */
+#diff div { padding: 0 var(--space-2); border-left: 3px solid transparent; }
+#diff .added { background: color-mix(in srgb, var(--ok) 14%, var(--surface)); border-left-color: var(--ok); }
+#diff .removed { background: color-mix(in srgb, var(--danger) 14%, var(--surface)); border-left-color: var(--danger); }
+
+/* Followed writers. */
+.writer { padding-top: var(--space-3); margin-top: var(--space-3); border-top: 1px solid var(--line); }
+.writer:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+.writer .address { font-size: 13px; }
+.writer .claim { color: var(--muted); }
+.writer ul { display: grid; gap: var(--space-2); margin-top: var(--space-2); }
+.writer li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+#followed-heading { margin-top: var(--space-4); }
