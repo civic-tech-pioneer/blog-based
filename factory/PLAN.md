@@ -8,7 +8,7 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ### S299: blog-based upkeep (undo instead of a question, S264 and S231 polish)
 
-Sketched 2026-12-03 00:58 UTC by Deputy Scissors. Upkeep lane. Builder codex, reviewer claude. Exempt from the size rule (upkeep). spec-check: not rerun (implements FUNCTIONAL F-LOOK-4 as written; no spec text changes).
+Sketched 2026-12-03 00:58 UTC by Deputy Scissors. Upkeep lane. Builder claude, reviewer claude (no codex_env). Exempt from the size rule (upkeep). spec-check: not rerun (implements FUNCTIONAL F-LOOK-4 as written; no spec text changes).
 Issues: #40 (the editor asks before discarding edits; F-LOOK-4 wants undo), #42 (S264 r2 polish: #error, #check-note and #followed-heading wrapping, a pin for .writer wrapping, a screenshot of the alert line), #37 (test the start-error words, not the source text).
 Outcomes (user-sim, on the real programs):
 1. With unsaved edits in the editor, opening another post, choosing another version or starting a new post switches at once with no question, and the editor view offers Undo; Undo puts the unsaved text back on the post and version it was typed on (#40; core: F-LOOK-4).
