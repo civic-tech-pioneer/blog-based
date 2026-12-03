@@ -83,6 +83,19 @@ run('regress_S299_undo', async (p) => {
   await p.waitForFunction(() => document.querySelector('#heading').textContent === 'DRAFT');
   if ((await ed()).note !== null) f.push('the undo note stays after Save');
 
+  // AC4 (#47): a Save ends an offer that is still open: edits set aside on p1, then p9 saved.
+  await open(1);
+  await p.waitForFunction(() => document.querySelector('#heading').textContent === 'T');
+  await p.fill('#text', 'EDIT X');
+  await open(2);
+  await p.waitForFunction(() => document.querySelector('#heading').textContent === 'U');
+  if ((await ed()).note === null) f.push('no undo offer before the Save');
+  await p.fill('#text', '# U\n\nY\n');
+  await p.click('#save');
+  await p.waitForFunction(() => window.__writes.length === 2);
+  await p.waitForFunction(() => document.querySelectorAll('#versions option').length === 2);
+  if ((await ed()).note !== null) f.push('an open undo offer stays after Save');
+
   // A newer version saved elsewhere while the edits were set aside: undo keeps them savable after it.
   await open(1);
   await p.waitForFunction(() => document.querySelector('#heading').textContent === 'T');
@@ -95,7 +108,7 @@ run('regress_S299_undo', async (p) => {
   s = await ed();
   if (s.heading !== 'T' || s.version !== '2' || s.readOnly) f.push('undo past a newer version is not p1 v2, editable: ' + JSON.stringify(s));
   await p.click('#save');
-  await p.waitForFunction(() => window.__writes.length === 2);
+  await p.waitForFunction(() => window.__writes.length === 3);
   const n = await p.evaluate(() => [window.__posts.p1.length, window.__posts.p1[3]]);
   if (n[0] !== 4 || n[1] !== 'EDIT TWO') f.push('save after undo did not make v4: ' + JSON.stringify(n));
 
