@@ -177,3 +177,16 @@ The PR body lists `Fixes #n` per issue closed, and names any item left open.
 Touches: `ui/`, `logic/src/kv.rs`, `tests/`, `factory/tasks/`. Interfaces: none created or changed.
 Constraints: no edits outside blog-based; Drift's rules (`ui/drift.css` header) hold. `deputy compares`: the editor view with the Undo note and the alert line, against Drift (screenshots on the PR).
 Digest: leaving a post with unsaved edits applies at once and offers Undo instead of asking; the alert line and notes wrap on a solid Drift surface down to 360 px. Builder Claude, reviewer Claude (no codex_env); r1 0/5 approve; deputy compare passed (ids in the note -> #50); merged 2026-12-03 02:12 UTC (05ca8e9c), ~1.3 h in flight. Polish #47-#51. Accepted: R1.1 a save of another post ends the offer for set-aside edits (TECHNICAL 5.4, one latest offer).
+
+### S305: blog-based upkeep, S299 polish (#47 to #51)
+
+Sketched 2026-12-03 04:35 UTC by Deputy Scissors. Upkeep lane, exempt from the size rule (polish only; no story is ready on the ledger). Builder claude (rule 3: S303 and S304 are Codex; no codex_env here), reviewer claude (config). spec-check: not rerun (no spec rule changes).
+Issues: #47 (a test that fails when a Save no longer ends an open undo offer, AC4), #51 (a failed `posts.read` with unsaved edits keeps a note and the version list as they were, or the edits pinned), #50 (the editor heading and the Undo note name a post by its title, ids stay behind Technical details), #49 (reset `#check-note` before the followed-heading wrap check), #48 (move the #42 rule above the alert-line comment in `ui/style.css`).
+Outcomes (user-sim, on the real programs):
+1. Removing the line that ends the undo offer on Save makes a test fail (#47).
+2. When opening another post fails while edits are unsaved, the person sees a note saying so, the edits stay, and the version list still shows the post they were typing in (#51).
+3. The editor heading and the Undo note show the post's title, not `p9` or `v2`; ids appear only under Technical details (#50; Drift's rule).
+4. #48 and #49 hold as their issues say. The PR body lists `Fixes #n` per issue closed.
+Touches: `ui/`, `tests/ui/`, `factory/tasks/`. Interfaces: none.
+Constraints: no edits outside blog-based; Drift's rules (`ui/drift.css` header) hold. `deputy compares`: the editor heading and Undo note against Drift (screenshots on the PR).
+Digest: the editor heading and the Undo note name a post by its title (ids behind Technical details); a failed switch with unsaved edits keeps them with a note; the Save-ends-undo rule and the wrap check are pinned by tests. Builder Claude, reviewer Claude (no codex_env); r1 0/4 approve; deputy compare passed; merged 2026-12-03 05:18 UTC (PR #53, add35df0), ~0.9 h in flight. Accepted: A1.1 a writer-chosen title can read misleadingly (text only, B2 holds). Polish -> #54; factory: watane-mods#27 (cloud-setup pin).
