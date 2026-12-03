@@ -20,16 +20,7 @@ mod imp {
     /// Starts a GET of `url`; the answer comes as a stream (TECHNICAL 5.8).
     pub fn start_get(url: &str) -> Result<String, String> {
         let request = serde_json::json!({"url": url, "method": "GET"}).to_string();
-        https_stream::start(&request).map_err(|e| {
-            use crate::watane::host::claude_types::StartError as E;
-            let why = match e {
-                E::Destination => "the address is not allowed",
-                E::Full => "too many reads are open",
-                E::TooLarge => "the request is too large",
-                _ => "the host refused it",
-            };
-            why.to_string()
-        })
+        https_stream::start(&request).map_err(|e| super::start_error_words(&e).to_string())
     }
     /// Stops a stream whose answer is no longer wanted.
     pub fn cancel(stream: &str) {
@@ -98,6 +89,19 @@ pub(crate) mod imp {
 
 pub(crate) use imp::{cancel, delete, generation, get, put, start_get};
 
+use crate::watane::host::claude_types::StartError;
+
+/// The words for a network start the host refused (TECHNICAL 5.8): the person's words, never the
+/// host's debug text.
+pub(crate) fn start_error_words(e: &StartError) -> &'static str {
+    match e {
+        StartError::Destination => "the address is not allowed",
+        StartError::Full => "too many reads are open",
+        StartError::TooLarge => "the request is too large",
+        _ => "the host refused it",
+    }
+}
+
 pub(crate) fn get_json<T: DeserializeOwned>(key: &str) -> Option<T> {
     serde_json::from_slice(&get(key)?).ok()
 }
@@ -108,8 +112,31 @@ pub(crate) fn put_json<T: Serialize>(key: &str, value: &T) {
 
 #[cfg(test)]
 mod tests {
+    use super::start_error_words;
+    use crate::watane::host::claude_types::{BadLaunch, StartError};
+
     #[test]
-    fn p3_1_a_start_error_is_not_debug_text() {
-        assert!(!include_str!("kv.rs").contains(concat!("{e", ":?}")));
+    fn ac2_destination_says_the_address_is_not_allowed() {
+        assert_eq!(start_error_words(&StartError::Destination), "the address is not allowed");
+    }
+    #[test]
+    fn ac2_full_says_too_many_reads_are_open() {
+        assert_eq!(start_error_words(&StartError::Full), "too many reads are open");
+    }
+    #[test]
+    fn ac2_too_large_says_the_request_is_too_large() {
+        assert_eq!(start_error_words(&StartError::TooLarge), "the request is too large");
+    }
+    #[test]
+    fn ac2_any_other_says_the_host_refused_it() {
+        let others = [
+            StartError::BadLaunch(BadLaunch { field: "url".into(), reason: "bad".into() }),
+            StartError::ForbiddenHeader("cookie".into()),
+            StartError::NotOwner,
+            StartError::NotDirect,
+        ];
+        for e in &others {
+            assert_eq!(start_error_words(e), "the host refused it");
+        }
     }
 }
