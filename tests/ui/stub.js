@@ -18,11 +18,13 @@ window.__archive = 'TARDATA';
 window.watane = {
   call(fn, args) {
     const P = window.__posts;
-    const sum = (id) => ({ id, title: 'T', version: P[id].length });
+    // The title as the logic makes it (lib.rs title): the first non-empty line, without leading #.
+    const title = (t) => t.split('\\n').map((l) => l.trim().replace(/^#+/, '').trim()).find((l) => l) || 'Untitled';
+    const sum = (id) => ({ id, title: title(P[id][P[id].length - 1]), version: P[id].length });
     if (fn === 'posts.list') return Promise.resolve(Object.keys(P).map(sum));
     if (fn === 'posts.read') {
       const all = P[args.id]; const v = args.version == null ? all.length : args.version;
-      return Promise.resolve({ ok: { id: args.id, version: v, latest: all.length, title: 'T', text: all[v - 1] } });
+      return Promise.resolve({ ok: { id: args.id, version: v, latest: all.length, title: title(all[v - 1]), text: all[v - 1] } });
     }
     if (fn === 'posts.write') {
       window.__writes.push(args.text);

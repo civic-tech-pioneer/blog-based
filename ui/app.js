@@ -8,14 +8,14 @@ const to = $('to');
 // id: open post (null for a new one); latest: its newest version; viewing: version shown;
 // editing: the text box is editable (a new post, or the version shown was the latest when loaded;
 // it stays so when another writer saves, so unsaved edits can still be saved as the next version);
-// base: the text last loaded or saved, to tell unsaved edits from none.
+// base: the text last loaded or saved, to tell unsaved edits from none; title: the shown version's title.
 let showingNewest = false; // the note says "Showing v<n>, the newest." and the text still equals the loaded text
 // The Check note says "Checking…" while this is set: the number of the first `writers` read that
 // follows the refreshes; a read from that one on with no writer `reading` ends the check (#33).
 let checkingFrom = 0;
 let writerReads = 0;
 let checkFailed = []; // the writers of this check whose refresh the host rejected or answered err
-const state = { id: null, latest: 0, viewing: null, editing: true, base: '' };
+const state = { id: null, title: '', latest: 0, viewing: null, editing: true, base: '' };
 
 const fail = (error) => { alertLine.textContent = (error && error.message) || String(error); };
 const clear = () => { alertLine.textContent = ''; };
@@ -32,9 +32,9 @@ const dirty = () => !readOnly() && textBox.value !== state.base;
 // Leaving unsaved edits asks nothing (F-LOOK-4): `go` switches the editor and resolves true when it
 // did; the edits left behind are set aside, and the editor offers Undo. `consumed`: the set-aside
 // edits that `go` puts back, whose offer ends unless newer edits were left now.
-let aside = null; // { id, version, text }: the unsaved text and the post and version it was typed on
+let aside = null; // { id, title, version, text }: the unsaved text and the post and version it was typed on
 function leave(go, consumed) {
-  const kept = dirty() ? { id: state.id, version: state.viewing, text: textBox.value } : null;
+  const kept = dirty() ? { id: state.id, title: state.title, version: state.viewing, text: textBox.value } : null;
   return Promise.resolve(go()).then((done) => {
     if (!done) return;
     if (kept) offerUndo(kept);
@@ -46,7 +46,7 @@ function offerUndo(edits) {
   $('undo-note').hidden = !edits;
   $('undo-text').textContent = !edits ? '' : edits.id === null
     ? 'Your unsaved new post was set aside.'
-    : 'Your unsaved edits to Post ' + edits.id + ' v' + edits.version + ' were set aside.';
+    : 'Your unsaved edits to \u201c' + edits.title + '\u201d were set aside.';
 }
 // Puts set-aside edits back, unsaved, on the post and version they were typed on.
 function restore(edits) {
@@ -77,7 +77,11 @@ function fillSelect(select, count, selected) {
 
 function renderEditor() {
   const open = state.id !== null;
-  $('heading').textContent = open ? 'Post ' + state.id : 'New post';
+  // The person's words: the title; the id and version go behind Technical details (Drift; #50).
+  $('heading').textContent = open ? state.title : 'New post';
+  $('post-details').hidden = !open;
+  $('post-id').textContent = open ? state.id : '';
+  $('post-version').textContent = open ? 'v' + state.viewing : '';
   fillSelect(versions, state.latest, state.viewing);
   // Compare's "to" follows the newest when the version count changes; with an equal count it keeps its pick.
   const f = from.value, t = to.value, same = to.options.length === state.latest;
@@ -92,6 +96,7 @@ function renderEditor() {
 
 function load(post) {
   state.id = post.id;
+  state.title = post.title;
   state.latest = post.latest;
   state.viewing = post.version;
   state.editing = post.version === post.latest;
@@ -137,7 +142,7 @@ function openPost(id, version) {
 }
 
 function newPost() {
-  state.id = null; state.latest = 0; state.viewing = null; state.editing = true; state.base = '';
+  state.id = null; state.title = ''; state.latest = 0; state.viewing = null; state.editing = true; state.base = '';
   showingNewest = false;
   textBox.value = '';
   $('note').textContent = '';
