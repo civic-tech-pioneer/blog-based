@@ -4,18 +4,6 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
-### S305: blog-based upkeep, S299 polish (#47 to #51)
-
-Sketched 2026-12-03 04:35 UTC by Deputy Scissors. Upkeep lane, exempt from the size rule (polish only; no story is ready on the ledger). Builder claude (rule 3: S303 and S304 are Codex; no codex_env here), reviewer claude (config). spec-check: not rerun (no spec rule changes).
-Issues: #47 (a test that fails when a Save no longer ends an open undo offer, AC4), #51 (a failed `posts.read` with unsaved edits keeps a note and the version list as they were, or the edits pinned), #50 (the editor heading and the Undo note name a post by its title, ids stay behind Technical details), #49 (reset `#check-note` before the followed-heading wrap check), #48 (move the #42 rule above the alert-line comment in `ui/style.css`).
-Outcomes (user-sim, on the real programs):
-1. Removing the line that ends the undo offer on Save makes a test fail (#47).
-2. When opening another post fails while edits are unsaved, the person sees a note saying so, the edits stay, and the version list still shows the post they were typing in (#51).
-3. The editor heading and the Undo note show the post's title, not `p9` or `v2`; ids appear only under Technical details (#50; Drift's rule).
-4. #48 and #49 hold as their issues say. The PR body lists `Fixes #n` per issue closed.
-Touches: `ui/`, `tests/ui/`, `factory/tasks/`. Interfaces: none.
-Constraints: no edits outside blog-based; Drift's rules (`ui/drift.css` header) hold. `deputy compares`: the editor heading and Undo note against Drift (screenshots on the PR).
-
 ## Sketched
 
 ## Done
