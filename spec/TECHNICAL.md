@@ -359,7 +359,10 @@ Realises: F-WRITE-*, F-VER-*, F-AGENT-2, F-AGENT-3, F-LOOK-*
 The page lists posts, edits the open post's latest version, reads any version read-only, and shows a
 difference with added and removed lines marked. It sets every text from a post as text, never as
 HTML. On each `changed` message of the event stream it reads the list and the open post again; when
-the editor holds unsaved edits, it keeps them and says that a newer version exists.
+the editor holds unsaved edits, it keeps them and says that a newer version exists. Opening another
+post, choosing another version or starting a new post while the editor holds unsaved edits switches
+at once, with no question, and sets the edits aside: the editor view offers Undo, which puts them back,
+still unsaved, on the post and version they were typed on (F-LOOK-4; S299). A save ends the offer.
 
 The look (F-LOOK-*): `ui/drift.css` and `ui/fonts/` (Geist, Space Mono and their SIL OFL texts) are
 copied unchanged from `watane-dev`'s mod template (watane dev TECHNICAL 4.2), and `ui/index.html`
