@@ -36,10 +36,15 @@ let aside = null; // { id, title, version, text }: the unsaved text and the post
 function leave(go, consumed) {
   const kept = dirty() ? { id: state.id, title: state.title, version: state.viewing, text: textBox.value } : null;
   return Promise.resolve(go()).then((done) => {
-    if (!done) return;
+    if (!done) { if (kept) keptAfterFailure(); return; }
     if (kept) offerUndo(kept);
     else if (consumed) offerUndo(null);
   });
+}
+// The switch failed (its error is in the alert line): the editor still holds the edits (#51).
+function keptAfterFailure() {
+  const newer = state.viewing !== state.latest ? ' A newer version (v' + state.latest + ') exists; saving makes a new version after it.' : '';
+  $('note').textContent = 'That did not open; your unsaved edits are still here.' + newer;
 }
 function offerUndo(edits) {
   aside = edits;
