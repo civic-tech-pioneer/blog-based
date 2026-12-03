@@ -12,6 +12,8 @@ main > h1 { margin: 0; }
 /* The editor's offer to undo a leave (F-LOOK-4); [hidden] wins over the row's flex. */
 #undo-note[hidden] { display: none; }
 #undo-note { margin: 0 0 var(--space-3); }
+/* The open post's id and version, behind Technical details (Drift; #50). */
+#post-details { margin-top: var(--space-3); }
 /* The alert line sits on a solid Drift surface, never on bare aurora (4.5:1 in both themes). */
 /* A long unbroken text (an address, an error) wraps inside its box, never widening the page (#42). */
 #error, #check-note, #followed-heading { overflow-wrap: anywhere; }

@@ -5,7 +5,7 @@ run('regress_S215_compare_to_newest', async (p) => {
   const failures = [];
   await p.fill('#text', '# New\n\na\n');
   await p.click('#save');
-  await p.waitForFunction(() => document.querySelector('#heading').textContent === 'Post p2');
+  await p.waitForFunction(() => document.querySelector('#heading').textContent === 'New');
   await p.fill('#text', '# New\n\nb\n');
   await p.click('#save');
   await p.waitForFunction(() => document.querySelectorAll('#versions option').length === 2);
@@ -13,7 +13,7 @@ run('regress_S215_compare_to_newest', async (p) => {
   if (got !== '1->2') failures.push('after the second Save, Compare is ' + got + ', not 1->2');
   // An agent's version, editor clean.
   await p.click('#posts li:nth-child(1) button');
-  await p.waitForFunction(() => document.querySelector('#heading').textContent === 'Post p1');
+  await p.waitForFunction(() => document.querySelector('#heading').textContent === 'T');
   await p.evaluate(() => window.__agentWrites('agent v2'));
   await p.waitForFunction(() => document.querySelectorAll('#versions option').length === 2);
   await p.evaluate(() => window.__agentWrites('agent v3'));
