@@ -363,6 +363,9 @@ the editor holds unsaved edits, it keeps them and says that a newer version exis
 post, choosing another version or starting a new post while the editor holds unsaved edits switches
 at once, with no question, and sets the edits aside: the editor view offers Undo, which puts them back,
 still unsaved, on the post and version they were typed on (F-LOOK-4; S299). A save ends the offer.
+When such a switch fails, the edits stay on the post they were typed on and a note says so. The
+editor names the open post by its title; its id and the version shown sit behind "Technical details"
+(Drift's rules; S305).
 
 The look (F-LOOK-*): `ui/drift.css` and `ui/fonts/` (Geist, Space Mono and their SIL OFL texts) are
 copied unchanged from `watane-dev`'s mod template (watane dev TECHNICAL 4.2), and `ui/index.html`
