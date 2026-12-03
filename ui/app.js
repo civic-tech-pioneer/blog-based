@@ -28,8 +28,40 @@ const call = (fn, args) => watane.call(fn, args === undefined ? null : args).the
 
 const readOnly = () => !state.editing;
 const dirty = () => !readOnly() && textBox.value !== state.base;
-// True when nothing unsaved would be lost, or the person agrees to discard it.
-const mayLeave = () => !dirty() || window.confirm('Discard your unsaved edits?');
+
+// Leaving unsaved edits asks nothing (F-LOOK-4): `go` switches the editor and resolves true when it
+// did; the edits left behind are set aside, and the editor offers Undo. `consumed`: the set-aside
+// edits that `go` puts back, whose offer ends unless newer edits were left now.
+let aside = null; // { id, version, text }: the unsaved text and the post and version it was typed on
+function leave(go, consumed) {
+  const kept = dirty() ? { id: state.id, version: state.viewing, text: textBox.value } : null;
+  return Promise.resolve(go()).then((done) => {
+    if (!done) return;
+    if (kept) offerUndo(kept);
+    else if (consumed) offerUndo(null);
+  });
+}
+function offerUndo(edits) {
+  aside = edits;
+  $('undo-note').hidden = !edits;
+  $('undo-text').textContent = !edits ? '' : edits.id === null
+    ? 'Your unsaved new post was set aside.'
+    : 'Your unsaved edits to Post ' + edits.id + ' v' + edits.version + ' were set aside.';
+}
+// Puts set-aside edits back, unsaved, on the post and version they were typed on.
+function restore(edits) {
+  if (edits.id === null) { newPost(); textBox.value = edits.text; return true; }
+  return openPost(edits.id, edits.version).then((done) => {
+    if (!done) return false;
+    textBox.value = edits.text;
+    if (readOnly()) { // a newer version came meanwhile: the edits stay savable after it, as in changed()
+      state.editing = true;
+      renderEditor();
+      $('note').textContent = 'A newer version (v' + state.latest + ') exists. Your edits are kept; saving makes a new version after it.';
+    }
+    return true;
+  });
+}
 
 function fillSelect(select, count, selected) {
   select.replaceChildren();
@@ -85,7 +117,7 @@ function renderList(list) {
     v.textContent = 'v' + item.version;
     button.append(title, v);
     if (item.id === state.id) button.setAttribute('aria-current', 'true');
-    button.addEventListener('click', () => { if (mayLeave()) openPost(item.id, null); });
+    button.addEventListener('click', () => leave(() => openPost(item.id, null)));
     li.appendChild(button);
     ul.appendChild(li);
   }
@@ -95,11 +127,12 @@ const refreshList = () => call('posts.list').then((list) => { if (list) renderLi
 
 function openPost(id, version) {
   return call('posts.read', { id, version }).then((post) => {
-    if (!post) return;
+    if (!post) return false;
     clear();
     $('diff').replaceChildren();
     load(post);
     refreshList();
+    return true;
   });
 }
 
@@ -119,6 +152,7 @@ function save() {
   return call('posts.write', { id, text: textBox.value }).then((summary) => {
     if (!summary) return;
     clear();
+    offerUndo(null);
     return openPost(summary.id, null);
   });
 }
@@ -163,10 +197,10 @@ function changed() {
 
 versions.addEventListener('change', () => {
   const n = Number(versions.value);
-  if (!mayLeave()) { versions.value = String(state.viewing); return; }
-  openPost(state.id, n);
+  leave(() => openPost(state.id, n)).then(() => { versions.value = String(state.viewing); });
 });
-$('new').addEventListener('click', () => { if (mayLeave()) newPost(); });
+$('new').addEventListener('click', () => leave(() => { newPost(); return true; }));
+$('undo').addEventListener('click', () => { const edits = aside; if (edits) leave(() => restore(edits), edits); });
 $('save').addEventListener('click', save);
 // Edits undone back to the loaded text while a newer version exists: nothing holds the editor on the
 // old version any more, so show the newest.
