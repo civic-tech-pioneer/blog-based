@@ -10,6 +10,8 @@ main > h1 { margin: 0; }
 .fields { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); margin-bottom: var(--space-4); }
 .fields .field { flex: 1 1 10rem; }
 /* The alert line sits on a solid Drift surface, never on bare aurora (4.5:1 in both themes). */
+/* A long unbroken text (an address, an error) wraps inside its box, never widening the page (#42). */
+#error, #check-note, #followed-heading { overflow-wrap: anywhere; }
 #error { background: var(--surface); padding: var(--space-2) var(--space-3); border-radius: var(--r-sm); border-left: 3px solid var(--danger); }
 #error:empty { display: none; }
 
