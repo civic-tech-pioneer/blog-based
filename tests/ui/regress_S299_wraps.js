@@ -21,7 +21,8 @@ run('regress_S299_wraps', async (p) => {
   await p.click('#check');
   await p.waitForFunction(() => document.querySelector('#check-note').textContent.startsWith('Could not check'));
   if (await widens()) f.push('#check-note: a long note widens the page');
-  // The followed heading: a long title.
+  // The followed heading: a long title, measured alone (the check note emptied first; #49).
+  await p.evaluate(() => { document.querySelector('#check-note').textContent = ''; });
   await p.evaluate(() => { const c = window.watane.call; window.watane.call = (fn, a) => (fn === 'following.read' ? Promise.resolve({ ok: { post: { id: 'a1', version: 1, latest: 1, title: 'y'.repeat(250), text: 't' }, changed: false } }) : c(fn, a)); });
   await p.click('#writers li li button');
   await p.waitForFunction(() => !document.querySelector('#followed-heading').hidden);
