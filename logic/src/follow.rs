@@ -618,9 +618,12 @@ mod tests {
         <Mod as Following>::refresh(ALICE.into()).unwrap();
         serve(&[("index.json", 200, index(&[("p1", &["a"])])), ("posts/p1/1.txt", 200, b"a".to_vec())]);
         let before = kv::imp::STATE.with(|s| s.borrow().clone());
+        let shown = |w: &WitWriter| (w.name.clone(), w.posts.iter().map(|p| (p.id.clone(), p.title.clone(), p.version)).collect::<Vec<_>>());
+        let was = shown(&<Mod as Following>::writers()[0]);
         <Mod as Following>::refresh(ALICE.into()).unwrap();
         serve(&[]);
         let w = &<Mod as Following>::writers()[0];
+        assert_eq!(shown(w), was); // F-FOLLOW-8: still lists what it kept
         assert_eq!(
             w.error.as_deref(),
             Some("github:alice/notes@main: no blog-based/index.json on branch main (is the repository public and pushed?)")

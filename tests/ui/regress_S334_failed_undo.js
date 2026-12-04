@@ -9,6 +9,11 @@ run('regress_S334_failed_undo', async (p) => {
     readOnly: document.querySelector('#text').readOnly, note: document.querySelector('#note').textContent,
     error: document.querySelector('#error').textContent,
     undo: document.querySelector('#undo-note').hidden ? null : document.querySelector('#undo-note').textContent }));
+  // Click Undo only while the offer shows, so a missing offer is named instead of timing out.
+  const undo = async (when) => {
+    if ((await ed()).undo !== null) { await p.click('#undo'); return true; }
+    f.push('no Undo offer ' + when); return false;
+  };
   // posts.read of p1 fails while window.__bad is set.
   await p.evaluate(() => {
     const c = window.watane.call;
@@ -26,7 +31,7 @@ run('regress_S334_failed_undo', async (p) => {
 
   // AC2: the read fails: nothing moves, the error shows, the offer stays.
   await p.evaluate(() => { window.__bad = true; });
-  await p.click('#undo');
+  if (!await undo('before the failed Undo')) return f;
   await p.waitForFunction(() => document.querySelector('#error').textContent !== '');
   let s = await ed();
   if (s.heading !== 'U' || s.text !== '# U\n' || s.readOnly) f.push('a failed Undo moved the editor: ' + JSON.stringify(s));
@@ -37,7 +42,7 @@ run('regress_S334_failed_undo', async (p) => {
   // AC3: new edits typed, then a failed Undo: they stay, and the note says so.
   await p.evaluate(() => { document.querySelector('#error').textContent = ''; });
   await p.fill('#text', 'EDIT ON U');
-  await p.click('#undo');
+  if (!await undo('before the failed Undo over new edits')) return f;
   await p.waitForFunction(() => document.querySelector('#error').textContent !== '');
   s = await ed();
   if (s.heading !== 'U' || s.text !== 'EDIT ON U' || s.readOnly) f.push('a failed Undo lost the new edits: ' + JSON.stringify(s));
@@ -46,7 +51,7 @@ run('regress_S334_failed_undo', async (p) => {
 
   // The read works again: Undo brings the first edits back on p1 v2, and offers the ones on U.
   await p.evaluate(() => { window.__bad = false; document.querySelector('#error').textContent = ''; });
-  await p.click('#undo');
+  if (!await undo('before the later Undo')) return f;
   await p.waitForFunction(() => document.querySelector('#text').value === 'EDIT ONE');
   s = await ed();
   if (s.heading !== 'T' || s.version !== '2' || s.readOnly) f.push('the later Undo did not reopen p1 v2 editable: ' + JSON.stringify(s));

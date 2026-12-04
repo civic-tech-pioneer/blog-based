@@ -7,7 +7,8 @@ const ui = process.argv[2] || path.join(__dirname, '..', '..', 'ui');
 // Drift's tokens for each theme, as ui/drift.css declares them.
 const css = fs.readFileSync(path.join(ui, 'drift.css'), 'utf8');
 const dark = (css.match(/@media \(prefers-color-scheme: dark\) \{\s*:root \{([^}]*)\}/) || [])[1] || '';
-const light = (css.match(/:root \{([^}]*)\}/) || [])[1] || '';
+// The light tokens: the first rule that starts a line with `:root {`, outside comments.
+const light = (css.replace(/\/\*[\s\S]*?\*\//g, '').match(/^:root \{([^}]*)\}/m) || [])[1] || '';
 const token = (block, name) => ((block.match(new RegExp('--' + name + ':\\s*([^;]+);')) || [])[1] || '').trim();
 const rgb = (hex) => 'rgb(' + [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ') + ')';
 
