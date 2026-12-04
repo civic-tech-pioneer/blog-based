@@ -370,7 +370,7 @@ mod tests {
         <Mod as Posts>::write(Some("p1".into()), "b".into()).unwrap();
         <Mod as Publish>::choose(github(), "Alice".into()).unwrap();
         assert_eq!(<Mod as Publish>::publish("p1".into(), 2).unwrap().version, 2);
-        assert_eq!(<Mod as Publish>::publish("p1".into(), 1).unwrap().version, 2); // F-PUB-2: v1 stays published with v2
+        assert_eq!(<Mod as Publish>::publish("p1".into(), 1).unwrap().version, 2); // F-PUB-4: publishing v1 after v2 withdraws nothing
     }
 
     #[test]
@@ -551,7 +551,7 @@ mod tests {
         assert!(crate::kv::imp::gets().is_empty()); // F-PUB-5: blog-based itself sends no post anywhere
         // F-PUB-5: what the state holds names no account, password or token.
         let state = crate::kv::imp::STATE.with(|s| s.borrow().iter().map(|(k, v)| format!("{k}={}", String::from_utf8_lossy(v))).collect::<Vec<_>>().join("\n")).to_lowercase();
-        for secret in ["token", "password", "secret", "login", "credential"] {
+        for secret in ["account", "token", "password", "secret", "login", "credential"] {
             assert!(!state.contains(secret), "{secret} in the state"); // F-PUB-5
         }
         // F-PUB-5: the writer's own git puts the files on the backend.
