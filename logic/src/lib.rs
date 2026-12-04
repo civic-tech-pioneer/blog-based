@@ -178,13 +178,13 @@ mod tests {
 
     #[test]
     fn ac9_equal_texts_are_all_same() {
-        assert_eq!(d("a\nb", "a\nb"), vec![s(Same, "a"), s(Same, "b")]);
+        assert_eq!(d("a\nb", "a\nb"), vec![s(Same, "a"), s(Same, "b")]); // F-VER-3
         assert!(d("", "").is_empty());
     }
 
     #[test]
     fn ac9_one_empty_text_is_all_added_or_removed() {
-        assert_eq!(d("", "a\nb"), vec![s(Added, "a"), s(Added, "b")]);
+        assert_eq!(d("", "a\nb"), vec![s(Added, "a"), s(Added, "b")]); // F-VER-3
         assert_eq!(d("a\nb", ""), vec![s(Removed, "a"), s(Removed, "b")]);
     }
 
@@ -192,7 +192,7 @@ mod tests {
     fn ac9_insertion_keeps_surroundings_same() {
         assert_eq!(
             d("a\nb\nc\nd", "a\nb\nx\nc\nd"),
-            vec![s(Same, "a"), s(Same, "b"), s(Added, "x"), s(Same, "c"), s(Same, "d")]
+            vec![s(Same, "a"), s(Same, "b"), s(Added, "x"), s(Same, "c"), s(Same, "d")] // F-VER-3
         );
     }
 
@@ -239,8 +239,133 @@ mod tests {
         assert_eq!(title("\n  \n## Deep  \nbody"), "Deep");
         assert_eq!(title("###\n# \nreal"), "real");
         assert_eq!(title("plain"), "plain");
-        assert_eq!(title("#\n\n  "), "Untitled");
+        assert_eq!(title("#\n\n  "), "Untitled"); // F-WRITE-5
         assert_eq!(title(""), "Untitled");
     }
-}
 
+    // The requirements of FUNCTIONAL 2.1, 2.2 and 2.4 through the exported `posts` functions (the
+    // same calls the page and an agent's tools make), over the in-memory state of kv.rs. The
+    // contract files (tests/*.json) check the same calls but cannot hold the ids.
+    use crate::exports::mods::blog_based::posts::Guest as Posts;
+    use crate::kv::imp::{STATE, reset};
+
+    fn w(id: Option<&str>, text: &str) -> Result<(String, String, u32), String> {
+        <Mod as Posts>::write(id.map(String::from), text.into()).map(|s| (s.id, s.title, s.version))
+    }
+    fn r(id: &str, version: Option<u32>) -> Result<(u32, u32, String, String), String> {
+        <Mod as Posts>::read(id.into(), version).map(|p| (p.version, p.latest, p.title, p.text))
+    }
+    fn listed() -> Vec<(String, String, u32)> {
+        <Mod as Posts>::list().into_iter().map(|s| (s.id, s.title, s.version)).collect()
+    }
+
+    #[test]
+    fn f_write_new_post_and_next_versions() {
+        reset();
+        assert_eq!(w(None, "# One\n\nfirst").unwrap(), ("p1".into(), "One".into(), 1)); // F-WRITE-1
+        assert_eq!(w(None, "# Two").unwrap(), ("p2".into(), "Two".into(), 1)); // F-WRITE-1: a new id
+        assert_eq!(w(Some("p1"), "# One\n\nsecond").unwrap(), ("p1".into(), "One".into(), 2)); // F-WRITE-2
+        assert_eq!(w(Some("p1"), "# Uno\n\nthird").unwrap(), ("p1".into(), "Uno".into(), 3)); // F-WRITE-2
+        // F-WRITE-2: every earlier version stays as it was.
+        assert_eq!(r("p1", Some(1)).unwrap(), (1, 3, "One".into(), "# One\n\nfirst".into()));
+        assert_eq!(r("p1", Some(2)).unwrap(), (2, 3, "One".into(), "# One\n\nsecond".into()));
+        assert_eq!(r("p2", None).unwrap(), (1, 1, "Two".into(), "# Two".into()));
+    }
+
+    #[test]
+    fn f_write_same_text_and_empty_text() {
+        reset();
+        w(None, "# A\n\nx").unwrap();
+        w(Some("p1"), "# A\n\ny").unwrap();
+        let before = STATE.with(|s| s.borrow().clone());
+        assert_eq!(w(Some("p1"), "# A\n\ny").unwrap(), ("p1".into(), "A".into(), 2)); // F-WRITE-3
+        assert_eq!(STATE.with(|s| s.borrow().clone()), before, "F-WRITE-3: no new version is kept");
+        // F-WRITE-3 is about the latest only: an earlier text saved again is a new version.
+        assert_eq!(w(Some("p1"), "# A\n\nx").unwrap().2, 3);
+        for empty in ["", "   ", " \n\t\r\n "] {
+            assert_eq!(w(None, empty).unwrap_err(), "a post needs text"); // F-WRITE-4
+            assert_eq!(w(Some("p1"), empty).unwrap_err(), "a post needs text"); // F-WRITE-4
+        }
+        assert_eq!(listed(), [("p1".into(), "A".into(), 3)], "F-WRITE-4: a refusal keeps nothing");
+    }
+
+    #[test]
+    fn f_write_titles_and_untitled() {
+        reset();
+        assert_eq!(w(None, "no heading mark").unwrap().1, "no heading mark"); // F-WRITE-5
+        assert_eq!(w(None, "#\n\n   \n").unwrap().1, "Untitled"); // F-WRITE-5
+        w(Some("p2"), "\n## Now titled \nbody").unwrap();
+        assert_eq!(r("p2", Some(1)).unwrap().2, "Untitled"); // F-WRITE-5: each version its own title
+        assert_eq!(r("p2", Some(2)).unwrap().2, "Now titled"); // F-WRITE-5
+        assert_eq!(listed()[1], ("p2".into(), "Now titled".into(), 2)); // F-WRITE-5
+    }
+
+    #[test]
+    fn f_write_ids_and_numbers_never_change_or_return() {
+        reset();
+        for i in 1..=12 {
+            assert_eq!(w(None, &format!("post {i}")).unwrap().0, format!("p{i}")); // F-WRITE-6
+        }
+        for v in 2..=5 {
+            assert_eq!(w(Some("p3"), &format!("post 3 v{v}")).unwrap(), ("p3".into(), format!("post 3 v{v}"), v)); // F-WRITE-6
+        }
+        // F-WRITE-6: refused saves give no id or number away; the next post and version follow on.
+        assert!(w(None, " ").is_err() && w(Some("p99"), "x").is_err());
+        assert_eq!(w(None, "next").unwrap().0, "p13"); // F-WRITE-6
+        assert_eq!(w(Some("p3"), "post 3 v6").unwrap().2, 6); // F-WRITE-6
+        let mut ids: Vec<String> = listed().into_iter().map(|(id, _, _)| id).collect();
+        ids.sort();
+        ids.dedup();
+        assert_eq!(ids.len(), 13); // F-WRITE-6: no id given twice
+        assert_eq!(r("p3", Some(1)).unwrap().3, "post 3"); // F-WRITE-6: version 1 is still version 1
+    }
+
+    #[test]
+    fn f_ver_list_read_diff_and_refusals() {
+        reset();
+        w(None, "# First\n").unwrap();
+        w(None, "# Second\n").unwrap();
+        w(Some("p1"), "# First, renamed\n").unwrap();
+        w(None, "Third").unwrap();
+        assert_eq!(
+            listed(),
+            [("p1".into(), "First, renamed".into(), 2), ("p2".into(), "Second".into(), 1), ("p3".into(), "Third".into(), 1)]
+        ); // F-VER-1: oldest first, the latest version's title and number
+
+        let exact = "# Exact\r\n\r\n  trailing  \t\n\n\nlast line without end";
+        w(Some("p2"), exact).unwrap();
+        assert_eq!(r("p2", Some(2)).unwrap().3, exact); // F-VER-2: as saved, byte for byte
+        assert_eq!(r("p2", Some(1)).unwrap().3, "# Second\n"); // F-VER-2
+
+        let lines: Vec<(Change, String)> =
+            <Mod as Posts>::diff("p1".into(), 1, 2).unwrap().into_iter().map(|l| (l.change, l.text)).collect();
+        assert_eq!(lines, [s(Removed, "# First"), s(Added, "# First, renamed")]); // F-VER-3
+        let back: Vec<Change> = <Mod as Posts>::diff("p1".into(), 2, 1).unwrap().into_iter().map(|l| l.change).collect();
+        assert_eq!(back, [Removed, Added]); // F-VER-3: either order
+
+        assert_eq!(r("p9", None).unwrap_err(), "no post p9"); // F-VER-4
+        assert_eq!(r("p1", Some(3)).unwrap_err(), "post p1 has no version 3"); // F-VER-4
+        assert_eq!(r("p1", Some(0)).unwrap_err(), "post p1 has no version 0"); // F-VER-4
+        assert_eq!(<Mod as Posts>::diff("p9".into(), 1, 1).unwrap_err(), "no post p9"); // F-VER-4
+        assert_eq!(<Mod as Posts>::diff("p1".into(), 1, 7).unwrap_err(), "post p1 has no version 7"); // F-VER-4
+        assert_eq!(<Mod as Posts>::diff("p1".into(), 5, 1).unwrap_err(), "post p1 has no version 5"); // F-VER-4
+    }
+
+    #[test]
+    fn f_keep_everything_is_in_the_host_state() {
+        reset();
+        w(None, "# Kept\n\none").unwrap();
+        w(Some("p1"), "# Kept\n\ntwo").unwrap();
+        w(None, "other").unwrap();
+        let (list, p1v1, p1v2, p2) = (listed(), r("p1", Some(1)), r("p1", None), r("p2", None));
+        // A restart: the host keeps its state across restarts of blog-based and of the app
+        // (watane:host/state); each call starts a fresh instance, so nothing else survives.
+        let kept = STATE.with(|s| s.borrow().clone());
+        reset();
+        assert!(listed().is_empty());
+        STATE.with(|s| *s.borrow_mut() = kept);
+        assert_eq!(listed(), list); // F-KEEP-1
+        assert_eq!((r("p1", Some(1)), r("p1", None), r("p2", None)), (p1v1, p1v2, p2)); // F-KEEP-1
+        assert_eq!(w(None, "after").unwrap().0, "p3"); // F-KEEP-1: the next id survives too
+    }
+}
