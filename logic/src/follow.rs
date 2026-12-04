@@ -516,10 +516,13 @@ mod tests {
     fn ac1_follow_once_and_no_network() {
         follow_alice();
         let again = <Mod as Following>::follow("github:Alice/Notes".into()).unwrap();
-        assert_eq!(again.id, ALICE);
+        assert_eq!(again.id, ALICE); // F-FOLLOW-1: both forms of a GitHub address
         assert_eq!(<Mod as Following>::writers().len(), 1);
         assert!(gets().is_empty());
-        assert!(<Mod as Following>::follow("alice".into()).unwrap_err().starts_with("blog-based follows watane:"));
+        assert_eq!(
+            <Mod as Following>::follow("alice".into()).unwrap_err(),
+            "blog-based follows watane:<key>@<base>#blog-based-posts, github:<owner>/<repo>[@<branch>] or https://github.com/<owner>/<repo>"
+        ); // F-FOLLOW-2: refused, naming the addresses it accepts
     }
 
     #[test]
@@ -527,7 +530,7 @@ mod tests {
         follow_alice();
         let p = <Mod as Following>::refresh(ALICE.into()).unwrap();
         assert_eq!((p.kept, p.remaining, p.error), (0, 0, None));
-        assert_eq!(gets()[0].1, "https://raw.githubusercontent.com/alice/notes/main/blog-based/index.json");
+        assert_eq!(gets()[0].1, "https://raw.githubusercontent.com/alice/notes/main/blog-based/index.json"); // F-FOLLOW-4
         let texts = ["# One\n", "# One\r\nmore\r\n", "two"];
         serve(&[
             ("index.json", 200, index(&[("p1", &texts[..2]), ("p2", &texts[2..])])),
@@ -537,9 +540,13 @@ mod tests {
         ]);
         let w = &<Mod as Following>::writers()[0];
         assert_eq!((w.name.as_str(), w.error.clone()), ("Alice", None));
-        assert_eq!(w.posts.iter().map(|p| (p.id.as_str(), p.version)).collect::<Vec<_>>(), [("p1", 2), ("p2", 1)]);
+        assert_eq!(w.posts.iter().map(|p| (p.id.as_str(), p.version)).collect::<Vec<_>>(), [("p1", 2), ("p2", 1)]); // F-FOLLOW-4
+        // F-FOLLOW-5: each post with the title and number of its latest version.
+        assert_eq!(w.posts.iter().map(|p| (p.title.as_str(), p.version)).collect::<Vec<_>>(), [("T2", 2), ("T1", 1)]);
         let f = <Mod as Following>::read(ALICE.into(), "p1".into(), Some(2)).unwrap();
-        assert_eq!((f.post.text.as_str(), f.post.title.as_str(), f.changed), (texts[1], "T2", false));
+        assert_eq!((f.post.text.as_str(), f.post.title.as_str(), f.changed), (texts[1], "T2", false)); // F-FOLLOW-6
+        let f = <Mod as Following>::read(ALICE.into(), "p1".into(), Some(1)).unwrap();
+        assert_eq!((f.post.text.as_str(), f.post.title.as_str(), f.post.latest), (texts[0], "T1", 2)); // F-FOLLOW-6
         assert!(kv::get("read/1").is_none() && kv::imp::STATE.with(|s| !s.borrow().keys().any(|k| k.starts_with("stream/"))));
     }
 
@@ -985,5 +992,46 @@ mod tests {
         assert_eq!(gets().last().unwrap().0, s);
         assert!(kv::get("read/1").is_none());
         assert_eq!(error().as_deref(), Some(want));
+    }
+
+    // FUNCTIONAL 2.6 through the exported `following` calls; tests/following.json checks the same
+    // calls without the ids.
+
+    #[test]
+    fn f_follow_either_backend() {
+        reset();
+        let channel = format!("watane:{}@https://c.example/#blog-based-posts", "y".repeat(52));
+        let w = <Mod as Following>::follow(channel.clone()).unwrap();
+        assert_eq!((w.address.as_str(), w.waiting), (channel.as_str(), true)); // F-FOLLOW-1: a channel address
+        let g = <Mod as Following>::follow("https://github.com/Bob/Blog".into()).unwrap();
+        assert_eq!(g.id, "github:bob/blog@main"); // F-FOLLOW-1: a GitHub address
+        assert_eq!(<Mod as Following>::writers().len(), 2); // F-FOLLOW-1
+        for bad in ["", "watane:short@https://c.example/#blog-based-posts", "https://gitlab.com/bob/blog", "github:bob"] {
+            assert!(<Mod as Following>::follow(bad.into()).unwrap_err().starts_with("blog-based follows watane:<key>@<base>#blog-based-posts, github:"), "{bad}"); // F-FOLLOW-2
+        }
+        assert_eq!(<Mod as Following>::writers().len(), 2, "F-FOLLOW-2: a refused address is not followed");
+    }
+
+    #[test]
+    fn f_follow_keeps_only_what_it_has_not_kept() {
+        follow_alice();
+        <Mod as Following>::refresh(ALICE.into()).unwrap();
+        serve(&[("index.json", 200, index(&[("p1", &["one"])])), ("posts/p1/1.txt", 200, b"one".to_vec())]);
+        assert_eq!(kept("p1"), (1, "T1".into()));
+        let from = gets().len();
+        let p = <Mod as Following>::refresh(ALICE.into()).unwrap();
+        assert_eq!((p.kept, p.error), (0, None));
+        serve(&[
+            ("index.json", 200, index(&[("p1", &["one", "two"]), ("p2", &["new"])])),
+            ("posts/p1/2.txt", 200, b"two".to_vec()),
+            ("posts/p2/1.txt", 200, b"new".to_vec()),
+        ]);
+        // F-FOLLOW-4: the second read fetches the index and only the versions not kept yet.
+        let mut fetched: Vec<String> = new_gets(from).into_iter().map(|(_, u)| u.split("/blog-based/").nth(1).unwrap().to_string()).collect();
+        fetched.sort();
+        assert_eq!(fetched, ["index.json", "posts/p1/2.txt", "posts/p2/1.txt"]); // F-FOLLOW-4
+        assert_eq!((kept("p1"), kept("p2")), ((2, "T2".into()), (1, "T1".into()))); // F-FOLLOW-4, F-FOLLOW-5
+        let f = <Mod as Following>::read(ALICE.into(), "p1".into(), Some(1)).unwrap();
+        assert_eq!((f.post.text.as_str(), f.post.title.as_str()), ("one", "T1")); // F-FOLLOW-6
     }
 }
