@@ -31,5 +31,10 @@ run('regress_S215_compare_to_newest', async (p) => {
   await p.waitForTimeout(200);
   got = await pair(p);
   if (got !== '1->2') failures.push('a picked "to" did not stay on reopening the post: ' + got);
+  // #54 (S305 P1.1, #50): the heading and Technical details follow the version shown, not the newest.
+  await p.selectOption('#versions', '1');
+  await p.waitForFunction(() => document.querySelector('#text').value === '# T\n\none\n');
+  const shown = await p.evaluate(() => [document.querySelector('#heading').textContent, document.querySelector('#post-version').textContent]);
+  if (shown[0] !== 'T' || shown[1] !== 'v1') failures.push('v1 shown, but heading and version read ' + JSON.stringify(shown)); // F-WRITE-5
   return failures;
 });
