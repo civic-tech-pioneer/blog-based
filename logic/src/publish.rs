@@ -346,7 +346,7 @@ mod tests {
                 "blog-based/SHA256SUMS"
             ]
         );
-        assert_eq!(files[3].1, b"# One\r\n\r\nsecond\r\n");
+        assert_eq!(files[3].1, b"# One\r\n\r\nsecond\r\n"); // F-PUB-4: the text exactly as saved
         let index = format::read_index("w", &files[1].1).unwrap();
         assert_eq!(index.writer, "github:alice/notes@main");
         assert_eq!(index.posts[0].versions[1].sha256, sha256_hex(b"# One\r\n\r\nsecond\r\n"));
@@ -409,7 +409,7 @@ mod tests {
         reset();
         <Mod as Posts>::write(None, "a".into()).unwrap();
         let s = <Mod as Publish>::choose(Backend::Channel(None), "Alice".into()).unwrap();
-        assert_eq!(s.address, None);
+        assert_eq!(s.address, None); // F-PUB-6: no address before the channel's first release
         <Mod as Publish>::publish("p1".into(), 1).unwrap();
         assert_eq!(<Mod as Publish>::site().unwrap_err(), CHANNEL_LATER);
         assert_eq!(<Mod as Publish>::archive().unwrap_err(), CHANNEL_LATER);
@@ -495,5 +495,86 @@ mod tests {
         let text = last - 3 * 1024 - 512 - 1024;
         assert_eq!(site(text).files().unwrap().len(), last);
         assert_eq!(site(text + 1).files().unwrap_err(), format!("the published files would be above {ARCHIVE_CAP} bytes"));
+    }
+
+    // The requirements of FUNCTIONAL 2.5 through the exported `publish` calls (the same calls the
+    // page and an agent's tools make). tests/publish.json checks the same calls without the ids.
+
+    fn channel_link() -> String {
+        format!("watane:{}@https://a.example/", "y".repeat(52))
+    }
+
+    #[test]
+    fn f_pub_choose_and_change_the_backend() {
+        reset();
+        let s = <Mod as Publish>::choose(github(), "Alice".into()).unwrap();
+        assert!(matches!(s.backend, Some(Backend::Github(ref r)) if r.owner == "alice" && r.repo == "notes")); // F-PUB-1
+        let s = <Mod as Publish>::choose(Backend::Channel(Some(channel_link())), "Alice".into()).unwrap();
+        assert!(matches!(s.backend, Some(Backend::Channel(Some(ref l))) if *l == channel_link())); // F-PUB-1: changed later
+        assert!(matches!(<Mod as Publish>::current().backend, Some(Backend::Channel(Some(_))))); // F-PUB-1
+        <Mod as Publish>::choose(github(), "Alice".into()).unwrap();
+        assert!(matches!(<Mod as Publish>::current().backend, Some(Backend::Github(_)))); // F-PUB-1: and back
+    }
+
+    #[test]
+    fn f_pub_publishing_again_only_adds() {
+        reset();
+        <Mod as Posts>::write(None, "# One\r\n\r\nfirst  \n".into()).unwrap();
+        <Mod as Publish>::choose(github(), "Alice".into()).unwrap();
+        <Mod as Publish>::publish("p1".into(), 1).unwrap();
+        let before = archive_files();
+        let v1 = |files: &[(String, Vec<u8>)]| files.iter().find(|(p, _)| p == "blog-based/posts/p1/1.txt").unwrap().1.clone();
+        assert_eq!(v1(&before), b"# One\r\n\r\nfirst  \n"); // F-PUB-4: exactly as saved
+        <Mod as Posts>::write(Some("p1".into()), "# One\n\nsecond".into()).unwrap();
+        <Mod as Posts>::write(None, "# Two".into()).unwrap();
+        <Mod as Publish>::publish("p1".into(), 2).unwrap();
+        <Mod as Publish>::publish("p2".into(), 1).unwrap();
+        <Mod as Publish>::publish("p1".into(), 1).unwrap();
+        let after = archive_files();
+        assert_eq!(v1(&after), v1(&before)); // F-PUB-4: a published version never changes
+        let paths = |f: &[(String, Vec<u8>)]| f.iter().map(|(p, _)| p.clone()).collect::<Vec<_>>();
+        assert!(paths(&before).iter().all(|p| paths(&after).contains(p))); // F-PUB-4: nothing withdrawn
+        assert!(paths(&after).contains(&"blog-based/posts/p1/2.txt".into()) && paths(&after).contains(&"blog-based/posts/p2/1.txt".into())); // F-PUB-4: only added
+        let sha = |f: &[(String, Vec<u8>)]| format::read_index("w", &f.iter().find(|(p, _)| p == "blog-based/index.json").unwrap().1).unwrap().posts[0].versions[0].sha256.clone();
+        assert_eq!(sha(&after), sha(&before)); // F-PUB-4: its index entry stays
+    }
+
+    #[test]
+    fn f_pub_holds_no_secret_and_sends_nothing() {
+        reset();
+        <Mod as Posts>::write(None, "# Mine\n\nprivate words".into()).unwrap();
+        <Mod as Publish>::choose(github(), "Alice".into()).unwrap();
+        <Mod as Publish>::publish("p1".into(), 1).unwrap();
+        let d = <Mod as Publish>::site().unwrap();
+        <Mod as Publish>::archive().unwrap();
+        assert!(crate::kv::imp::gets().is_empty()); // F-PUB-5: blog-based itself sends no post anywhere
+        // F-PUB-5: what the state holds names no account, password or token.
+        let state = crate::kv::imp::STATE.with(|s| s.borrow().iter().map(|(k, v)| format!("{k}={}", String::from_utf8_lossy(v))).collect::<Vec<_>>().join("\n")).to_lowercase();
+        for secret in ["token", "password", "secret", "login", "credential"] {
+            assert!(!state.contains(secret), "{secret} in the state"); // F-PUB-5
+        }
+        // F-PUB-5: the writer's own git puts the files on the backend.
+        assert!(d.steps.last().unwrap().starts_with("Push with your own git login:") && d.steps.last().unwrap().contains("git -C"));
+    }
+
+    #[test]
+    fn f_pub_address_once_chosen() {
+        reset();
+        assert_eq!(<Mod as Publish>::current().address, None); // F-PUB-6: nothing chosen
+        let s = <Mod as Publish>::choose(github(), "Alice".into()).unwrap();
+        assert_eq!(s.address.as_deref(), Some("github:alice/notes@main")); // F-PUB-6: GitHub, once chosen
+        assert_eq!(<Mod as Publish>::current().address.as_deref(), Some("github:alice/notes@main")); // F-PUB-6
+        assert_eq!(<Mod as Publish>::choose(Backend::Channel(None), "Alice".into()).unwrap().address, None); // F-PUB-6
+        let s = <Mod as Publish>::choose(Backend::Channel(Some(channel_link())), "Alice".into()).unwrap();
+        assert_eq!(s.address, Some(format!("{}#blog-based-posts", channel_link()))); // F-PUB-6: once the link is given
+    }
+
+    #[test]
+    fn f_pub_publish_needs_a_backend() {
+        reset();
+        <Mod as Posts>::write(None, "a".into()).unwrap();
+        assert_eq!(<Mod as Publish>::publish("p1".into(), 1).unwrap_err(), "a backend is needed"); // F-PUB-7
+        assert_eq!(<Mod as Publish>::site().unwrap_err(), "a backend is needed"); // F-PUB-7
+        assert_eq!(super::published("p1"), 0, "F-PUB-7: the refusal publishes nothing");
     }
 }
