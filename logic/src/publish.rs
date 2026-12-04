@@ -334,6 +334,7 @@ mod tests {
         assert_eq!(<Mod as Publish>::site().unwrap_err(), "nothing is published yet");
         let s = <Mod as Publish>::publish("p1".into(), 2).unwrap();
         assert_eq!((s.version, s.title.as_str()), (2, "One"));
+        // F-PUB-2: publishing v2 publishes v1 too; F-PUB-3: v3 and the post never published are left out.
         let files = archive_files();
         let paths: Vec<&str> = files.iter().map(|(p, _)| p.as_str()).collect();
         assert_eq!(
@@ -345,7 +346,7 @@ mod tests {
                 "blog-based/posts/p1/2.txt",
                 "blog-based/SHA256SUMS"
             ]
-        );
+        ); // F-PUB-2, F-PUB-3
         assert_eq!(files[3].1, b"# One\r\n\r\nsecond\r\n"); // F-PUB-4: the text exactly as saved
         let index = format::read_index("w", &files[1].1).unwrap();
         assert_eq!(index.writer, "github:alice/notes@main");
@@ -369,7 +370,7 @@ mod tests {
         <Mod as Posts>::write(Some("p1".into()), "b".into()).unwrap();
         <Mod as Publish>::choose(github(), "Alice".into()).unwrap();
         assert_eq!(<Mod as Publish>::publish("p1".into(), 2).unwrap().version, 2);
-        assert_eq!(<Mod as Publish>::publish("p1".into(), 1).unwrap().version, 2);
+        assert_eq!(<Mod as Publish>::publish("p1".into(), 1).unwrap().version, 2); // F-PUB-2: v1 stays published with v2
     }
 
     #[test]
