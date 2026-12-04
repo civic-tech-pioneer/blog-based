@@ -453,6 +453,7 @@ fn stream_key(s: &str) -> String {
 mod tests {
     use super::*;
     use crate::exports::mods::blog_based::following::Guest as Following;
+    use crate::exports::mods::blog_based::posts::Guest as Posts;
     use crate::exports::watane::host::stream_sink::Guest as Sink;
     use crate::format::{IndexPost, Version};
     use crate::kv::imp::{gets, reset};
@@ -595,7 +596,7 @@ mod tests {
         <Mod as Following>::refresh(ALICE.into()).unwrap();
         serve(&[("index.json", 200, index(&[("p1", &["edited"])])), ("posts/p1/1.txt", 200, b"edited".to_vec())]);
         let f = <Mod as Following>::read(ALICE.into(), "p1".into(), None).unwrap();
-        assert_eq!((f.post.text.as_str(), f.changed), ("first", true));
+        assert_eq!((f.post.text.as_str(), f.changed), ("first", true)); // F-FOLLOW-7
     }
 
     #[test]
@@ -623,12 +624,12 @@ mod tests {
         assert_eq!(
             w.error.as_deref(),
             Some("github:alice/notes@main: no blog-based/index.json on branch main (is the repository public and pushed?)")
-        );
+        ); // F-FOLLOW-8: says why
         kv::imp::STATE.with(|s| {
             let after = s.borrow();
             for (k, v) in &before {
                 if k != "writer/1" {
-                    assert_eq!(after.get(k), Some(v), "{k}");
+                    assert_eq!(after.get(k), Some(v), "{k}"); // F-FOLLOW-8: keeps what it kept
                 }
             }
         });
@@ -1033,5 +1034,23 @@ mod tests {
         assert_eq!((kept("p1"), kept("p2")), ((2, "T2".into()), (1, "T1".into()))); // F-FOLLOW-4, F-FOLLOW-5
         let f = <Mod as Following>::read(ALICE.into(), "p1".into(), Some(1)).unwrap();
         assert_eq!((f.post.text.as_str(), f.post.title.as_str()), ("one", "T1")); // F-FOLLOW-6
+    }
+
+    #[test]
+    fn f_follow_a_followed_post_is_read_only() {
+        follow_alice();
+        <Mod as Following>::refresh(ALICE.into()).unwrap();
+        serve(&[("index.json", 200, index(&[("p1", &["theirs"])])), ("posts/p1/1.txt", 200, b"theirs".to_vec())]);
+        let kept = kv::imp::STATE.with(|s| s.borrow().clone());
+        // The follower's own post p1 is another post: saving it leaves the followed p1 as it was.
+        assert_eq!(<Mod as Posts>::write(Some("p1".into()), "mine".into()).unwrap_err(), "no post p1"); // F-FOLLOW-9
+        <Mod as Posts>::write(None, "mine".into()).unwrap();
+        <Mod as Posts>::write(Some("p1".into()), "mine again".into()).unwrap();
+        let f = <Mod as Following>::read(ALICE.into(), "p1".into(), Some(1)).unwrap();
+        assert_eq!((f.post.text.as_str(), f.post.latest), ("theirs", 1)); // F-FOLLOW-9
+        kv::imp::STATE.with(|s| {
+            let s = s.borrow();
+            assert!(kept.iter().all(|(k, v)| s.get(k) == Some(v)), "F-FOLLOW-9: a save changed a kept key");
+        });
     }
 }
