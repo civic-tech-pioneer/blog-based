@@ -321,6 +321,17 @@ mod tests {
     }
 
     #[test]
+    fn f_ver_list_is_in_the_order_posts_were_made() {
+        reset();
+        for i in 1..=11 {
+            w(None, &format!("# T{:02}", 12 - i)).unwrap();
+        }
+        let got: Vec<String> = listed().into_iter().map(|(id, t, _)| format!("{id} {t}")).collect();
+        let want: Vec<String> = (1..=11).map(|n| format!("p{n} T{:02}", 12 - n)).collect();
+        assert_eq!(got, want); // F-VER-1: oldest first, not by title or by id as text
+    }
+
+    #[test]
     fn f_ver_list_read_diff_and_refusals() {
         reset();
         w(None, "# First\n").unwrap();
@@ -330,7 +341,7 @@ mod tests {
         assert_eq!(
             listed(),
             [("p1".into(), "First, renamed".into(), 2), ("p2".into(), "Second".into(), 1), ("p3".into(), "Third".into(), 1)]
-        ); // F-VER-1: oldest first, the latest version's title and number
+        ); // F-VER-1: the latest version's title and number
 
         let exact = "# Exact\r\n\r\n  trailing  \t\n\n\nlast line without end";
         w(Some("p2"), exact).unwrap();
