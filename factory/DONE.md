@@ -190,3 +190,12 @@ Outcomes (user-sim, on the real programs):
 Touches: `ui/`, `tests/ui/`, `factory/tasks/`. Interfaces: none.
 Constraints: no edits outside blog-based; Drift's rules (`ui/drift.css` header) hold. `deputy compares`: the editor heading and Undo note against Drift (screenshots on the PR).
 Digest: the editor heading and the Undo note name a post by its title (ids behind Technical details); a failed switch with unsaved edits keeps them with a note; the Save-ends-undo rule and the wrap check are pinned by tests. Builder Claude, reviewer Claude (no codex_env); r1 0/4 approve; deputy compare passed; merged 2026-12-03 05:18 UTC (PR #53, add35df0), ~0.9 h in flight. Accepted: A1.1 a writer-chosen title can read misleadingly (text only, B2 holds). Polish -> #54; factory: watane-mods#27 (cloud-setup pin).
+
+### S334 blog-based upkeep: every requirement id pinned to the test that checks it; the shown version drives heading and pin
+Sketched 2026-12-04 05:20 UTC by Deputy Rock. Upkeep lane, exempt from the size rule. Builder Claude (rule 3: S332 and S333 are Codex; no codex_env here), reviewer Claude (config, as S305). spec-check: not rerun (no spec rule changes).
+Issues: #56 (core), #54 (polish).
+1. #56: each id in spec/FUNCTIONAL.md that a test checks is named in that test (`// F-XXX-n` beside the assertion); each id with no behaviour behind it is listed in the PR body for the deputy to place. `.claude/factory/spec-trace.sh --open` shows no `claimed` id. Fixes #56.
+2. #54 P1.1: a test shows the editor heading and #post-version follow the version shown, not the newest (the mutant 'v' + state.latest in renderEditor fails it). P1.3: a failed Undo has a test of its own. Fixes #54.
+Touches: `tests/`, `tests/ui/`, `factory/tasks/`; `ui/` only if a test finds a defect. Interfaces: none.
+Constraints: no edits outside blog-based. No `deputy compares` unless `ui/` changes.
+Digest: every spec id a test checks is named in that test; the editor heading and #post-version follow the shown version; a failed Undo has its own test. Builder Claude, reviewer Claude (no codex_env); merged 2026-12-04 07:18 UTC (PR #59, rebase to 7d5f0dcf), ~2 h in flight. Recorded late (2026-12-05 by Rock: the move was missed at merge).
