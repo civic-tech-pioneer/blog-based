@@ -10,10 +10,8 @@ const to = $('to');
 // it stays so when another writer saves, so unsaved edits can still be saved as the next version);
 // base: the text last loaded or saved, to tell unsaved edits from none; title: the shown version's title.
 let showingNewest = false; // the note says "Showing v<n>, the newest." and the text still equals the loaded text
-// The Check note says "Checking…" while this is set: the number of the first `writers` read that
-// follows the refreshes; a read from that one on with no writer `reading` ends the check (#33).
-let checkingFrom = 0;
-let writerReads = 0;
+// The note belongs to this page's awaited check, never to durable writer state.
+let checking = false;
 let checkFailed = []; // the writers of this check whose refresh the host rejected or answered err
 const state = { id: null, title: '', latest: 0, viewing: null, editing: true, base: '' };
 
@@ -343,20 +341,11 @@ function renderWriters(list) {
 // Named by the address, never the claimed name (#29); most errors already start with it.
 const byAddress = (writer, error) => (error.startsWith(writer.address) ? error : writer.address + ': ' + error);
 
-// The check ends when no writer reads any more: it names each writer whose read failed (#33).
-function endCheck(list) {
-  if (list.some((w) => w.reading)) return;
-  checkingFrom = 0;
-  const problems = list.filter((w) => w.error).map((w) => byAddress(w, w.error)).concat(checkFailed);
-  $('check-note').textContent = problems.length ? 'Could not check: ' + problems.join('; ') : 'Checked.';
-}
-
 const readWriters = () => {
-  const n = ++writerReads;
   return call('following.writers').then((list) => {
     if (!list) return;
     renderWriters(list);
-    if (checkingFrom && n >= checkingFrom) endCheck(list);
+    return list;
   });
 };
 
@@ -370,23 +359,23 @@ $('follow').addEventListener('submit', (event) => {
   });
 });
 $('check').addEventListener('click', async () => {
+  if (checking) return;
+  checking = true;
   const note = $('check-note');
-  note.textContent = '';
-  checkingFrom = 0;
   const list = await call('following.writers');
-  if (!list) return;
-  if (list.length === 0) { note.textContent = 'No writers to check.'; return; }
-  // refresh starts the read and answers at once (TECHNICAL 5.9); new versions come with `changed`.
-  // A refresh that errs keeps its error on the writer: endCheck names it with the reads' (review S231 F1.1).
-  // A refresh the host rejects (a trap, a missing grant) is named too (review S231 P2.1).
+  if (!list) { checking = false; return; }
+  if (list.length === 0) { note.textContent = 'No writers to check.'; checking = false; return; }
+  renderWriters(list);
+  note.textContent = 'Checking… new posts show as they arrive.';
   checkFailed = [];
   for (const writer of list) {
     if (await call('following.refresh', { writer: writer.id }) === null) checkFailed.push(writer.address + ': the check could not start');
+    await readWriters();
   }
-  note.textContent = 'Checking… new posts show as they arrive.';
-  // Reads that already ended (all failed at once) sent their `changed` before this: read now.
-  checkingFrom = writerReads + 1;
-  readWriters();
+  const done = await readWriters() || [];
+  const problems = done.filter((w) => w.error).map((w) => byAddress(w, w.error)).concat(checkFailed);
+  note.textContent = problems.length ? 'Could not check: ' + problems.join('; ') : 'Checked.';
+  checking = false;
 });
 
 watane.on((message) => { if (message.type === 'changed') { changed(); readBackend(); readWriters(); } });

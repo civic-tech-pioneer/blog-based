@@ -13,6 +13,7 @@ window.__calls = [];
 window.__cur = { backend: null, name: '', address: null };
 window.__writers = [];
 window.__refreshes = [{ kept: 0, remaining: 1, error: null }];
+window.__pendingRefreshes = {};
 window.__publishErr = null;
 window.__archive = 'TARDATA';
 window.watane = {
@@ -41,11 +42,10 @@ window.watane = {
     if (fn === 'following.follow') { const w = { id: 'w1', address: args.address, name: 'Alice', posts: [{ id: 'a1', title: '<img src=x onerror=window.__pwned=1>', version: 2 }], waiting: false, error: null }; window.__writers.push(w); return Promise.resolve({ ok: w }); }
     if (fn === 'following.writers') return Promise.resolve(window.__writers);
     if (fn === 'following.refresh') {
-      // As the logic does: a read that starts makes its writer reading until window.__readEnds.
       const r = window.__refreshes.shift() || { kept: 0, remaining: 0, error: null };
       const w = window.__writers.find((x) => x.id === args.writer);
-      if (w && !r.error) w.reading = true;
       if (w && r.error) w.error = r.error;
+      if (r.remaining && !r.error) return new Promise((resolve) => { window.__pendingRefreshes[args.writer] = resolve; });
       return Promise.resolve({ ok: r });
     }
     if (fn === 'following.read') return Promise.resolve({ ok: { post: { id: args.id, version: args.version, latest: 2, title: '<img src=x onerror=window.__pwned=1>', text: '<b>body</b>' }, changed: args.version === 1 } });
@@ -55,15 +55,15 @@ window.watane = {
   on(h) { handler = h; h({ type: 'changed' }); },
 };
 window.__sendChanged = () => handler({ type: 'changed' });
-// The read of writer id ends (with error, or none) and the host sends changed.
-window.__readEnds = (id, error) => { const w = window.__writers.find((x) => x.id === id); w.reading = false; w.error = error || null; handler({ type: 'changed' }); };
+// Settle an awaited refresh for the named writer.
+window.__readEnds = (id, error) => { const w = window.__writers.find((x) => x.id === id); w.error = error || null; const resolve = window.__pendingRefreshes[id]; if (resolve) { delete window.__pendingRefreshes[id]; resolve({ ok: { kept: 0, remaining: 0, error: w.error } }); } handler({ type: 'changed' }); };
 window.__agentWrites = (text) => { window.__posts.p1.push(text); handler({ type: 'changed' }); };
 `;
 
 // Opens the page of the folder `ui` (default: the mod's ui/) with the stub; returns { browser, page }.
 async function openPage(ui) {
   ui = ui || path.join(__dirname, '..', '..', 'ui');
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
   const page = await browser.newPage();
   await page.route('http://mod.test/**', (route) => {
     const u = new URL(route.request().url());

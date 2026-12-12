@@ -14,6 +14,7 @@ run('regress_S224_check_note', async (p) => {
   await p.click('#check');
   await p.waitForFunction(() => /Could not/.test(document.querySelector('#check-note').textContent));
   if (await note() !== 'Could not check: github:a/b@main: boom') f.push('error: ' + JSON.stringify(await note()));
+  await p.evaluate(() => { window.__refreshes = [{ kept: 0, remaining: 1, error: null }]; });
   await p.click('#check');
   await p.waitForFunction(() => /Checking/.test(document.querySelector('#check-note').textContent));
   if (await note() !== 'Checking… new posts show as they arrive.') f.push('checking: ' + JSON.stringify(await note()));

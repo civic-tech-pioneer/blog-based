@@ -100,8 +100,10 @@ agent describe what the product allows or enables.
   it accepts.
 - **F-FOLLOW-3** For a writer whose backend is their watane channel, blog-based says that the writer's
   posts come once the follower installs them in watane from the address, and shows them from then on.
-- **F-FOLLOW-4** When a follower asks for new posts, blog-based reads the writer's backend and keeps
-  every published version it has not kept yet.
+- **F-FOLLOW-4** When a follower asks for new posts, blog-based reads the writer's backend, keeps
+  every published version it has not kept yet, and answers when that read ends. If the page closes
+  or the app restarts mid-read, no read remains shown as ongoing; another request retries versions
+  still missing.
 - **F-FOLLOW-5** blog-based lists each followed writer with the title and number of the latest
   version of each of their published posts, from what it has kept.
 - **F-FOLLOW-6** When a follower picks a version of a followed post, blog-based shows its text as

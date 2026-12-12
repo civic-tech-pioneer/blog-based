@@ -10,6 +10,7 @@ run('regress_S231_check_until_reads_end', async (p) => {
     for (const [id, a] of [['w1', 'github:a/b@main'], ['w2', 'github:c/d@main']]) {
       window.__writers.push({ id, address: a, name: '', posts: [], waiting: false, reading: false, error: null });
     }
+    window.__refreshes = [{ kept: 0, remaining: 1, error: null }, { kept: 0, remaining: 1, error: null }];
   });
   await p.click('#check');
   await p.waitForFunction(() => /Checking/.test(document.querySelector('#check-note').textContent));
@@ -25,7 +26,7 @@ run('regress_S231_check_until_reads_end', async (p) => {
     window.watane.call = (fn, args) => {
       if (fn !== 'following.refresh') return orig(fn, args);
       const w = window.__writers.find((x) => x.id === args.writer);
-      w.reading = false; w.error = w.address + ': the read failed: TLS';
+      w.error = w.address + ': the read failed: TLS';
       return Promise.resolve({ ok: { kept: 0, remaining: 0, error: null } });
     };
   });
