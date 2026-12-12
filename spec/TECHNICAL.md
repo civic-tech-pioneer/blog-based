@@ -20,7 +20,7 @@ Realises: – (the product is a watane mod; VB1, VB2)
 
 - blog-based is one watane mod, slug `blog-based`. The package version in `wit/world.wit` is the
   mod's version.
-- The logic part is Rust compiled to `wasm32-wasip2`, with only the crates `AGENTS.md` allows
+- The logic part is Rust compiled to `wasm32-wasip3`, with only the crates `AGENTS.md` allows
   (serde, serde_json, wit-bindgen). It has no files, clock or randomness; its only network is
   HTTPS to `raw.githubusercontent.com`, on a follower's request (5.8). Each call runs in a fresh
   instance, and its writes become visible only when the call succeeds.
@@ -89,24 +89,21 @@ The host gives agents these four calls as MCP tools named `blog-based_posts_list
 
 Realises: F-PUB-*, F-FOLLOW-*, F-AGENT-4
 
-The package version becomes `0.2.0`. The mod adds two exports, `publish` and `following`, and two
-imports: its own interface `published` (a collect, watane W34: no grant) and
-`watane:host/https-stream@0.1.0` with `mod.toml` `[http] hosts = ["raw.githubusercontent.com"]`
-(the grant `http raw.githubusercontent.com`), with `streams` and `host-info` (no grant), and it
-exports `watane:host/stream-sink@0.1.0`, through which the host delivers each answer (5.8). The
-world:
+The package version stays `0.2.0`. The mod imports its own interface `published` (a collect,
+watane W34: no grant), `watane:host/state@0.2.0`, and `wasi:http/client@0.3.0` and
+`wasi:http/types@0.3.0`. `mod.toml` grants only `[http] hosts = ["raw.githubusercontent.com"]`.
+`refresh` awaits each HTTP answer before returning; it leaves no background read or durable
+request. The world:
 
 ```wit
 world blog-based {
-  import watane:host/state@0.1.0;
-  import watane:host/https-stream@0.1.0;   // S222's spike (below); host 19.4
-  import watane:host/streams@0.1.0;
-  import watane:host/host-info@0.1.0;
+  import watane:host/state@0.2.0;
+  import wasi:http/client@0.3.0;
+  import wasi:http/types@0.3.0;
   import published;
   export posts;
   export publish;
   export following;
-  export watane:host/stream-sink@0.1.0;
 }
 
 /// What the writer publishes, and where.
@@ -144,10 +141,9 @@ interface publish {
 interface following {
   use posts.{summary, post};
   /// `id` is the writer id (4.2); `waiting`: a channel writer with no `writer/<k>/index` kept;
-  /// `error`: why the last read of the backend failed, none after a read that succeeded;
-  /// `reading`: a read started by `refresh` (in this start of the host) has not ended yet (5.9).
+  /// `error`: why the last read of the backend failed, none after a read that succeeded.
   record writer { id: string, address: string, name: string, posts: list<summary>,
-                  waiting: bool, reading: bool, error: option<string> }
+                  waiting: bool, error: option<string> }
   /// A kept version; `changed`: the backend's index has since given another SHA-256 for it
   /// (F-FOLLOW-7).
   record followed { post: post, changed: bool }
@@ -157,8 +153,8 @@ interface following {
 
   follow: func(address: string) -> result<writer, string>;
   writers: func() -> list<writer>;
-  /// Starts reading the writer's backend; the read goes on after the call answers (5.9).
-  refresh: func(writer: string) -> result<progress, string>;
+  /// Reads the writer's backend and answers after the read ends (5.9).
+  refresh: async func(writer: string) -> result<progress, string>;
   read: func(writer: string, id: string, version: option<u32>) -> result<followed, string>;
 }
 
@@ -177,15 +173,9 @@ interface published {
 }
 ```
 
-S222's spike: watane 0.1.1's host links no `wasi:http` (its linker adds only
-`wasmtime_wasi::p2`, host 6.4), although pkg accepts the import, so a mod that imports
-`wasi:http/outgoing-handler` fails to instantiate. Its `watane:host/https-stream` (host 19.4) reaches
-the same hosts under the same grant, from `[http] hosts` (pkg 4.5), with no account; its WIT is in
-`wit/deps/watane-host/host.wit`, which watane-dev writes, so no WASI WIT is checked in. An answer
-comes as a stream: the first item is `{"status":<n>,"headers":{...}}`, then the body in items of
-64 KiB, each delivered to `stream-sink.items` in a later top-level call of the host, then
-`stream-sink.ended`. So `refresh` starts the read and answers at once, and the read goes on in those
-calls (5.9). A pack imports no network interface.
+Watane 0.2.0 links `wasi:http@0.3` under the exact host grant. `watane-dev` writes the host and
+WASI WIT dependencies. The former 0.1.0 stream imports and sink export are removed. A pack
+imports no network interface.
 
 Refusals, as the `err` string: `a backend is needed` (F-PUB-7), `no post <id>`,
 `post <id> has no version <n>`, `nothing is published yet`, `a name needs 1 to 56 characters`,
@@ -245,9 +235,10 @@ Realises: F-PUB-1, F-PUB-2, F-FOLLOW-4, F-FOLLOW-7, F-KEEP-1
 | `writer/<k>/<id>/<n>` | the UTF-8 text of version n of the writer's post, as first kept; never rewritten |
 | `writer/<k>/<id>/<n>/sha256` | the lowercase hex SHA-256 of that text |
 | `writer/<k>/<id>/<n>/title` | the title the index gave that version when its text was first kept; never rewritten |
-| `read/<k>` | a read of writer k in progress (5.9): the host start it began in (`host-info.generation`), the index stream, the versions still to read, the text streams in flight and the versions skipped so far; deleted when the read ends |
-| `stream/<s>` | what stream s reads (the index or one version of writer k), its status and the number of body chunks; deleted with its chunks when the stream ends |
-| `stream/<s>/<i>` | the i-th body chunk of stream s, as delivered; the chunks of one stream hold at most 4 MiB |
+
+No in-flight read is stored. A cancelled call or restart ends its task and discards uncommitted
+state; the next `refresh` starts a fresh read (F-KEEP-1). Older `read/<k>` and `stream/<s>` keys
+are ignored and never written by this version.
 
 ### 4.2 The published format and addresses
 
@@ -385,14 +376,14 @@ of 4.2, the reader rules, keeping and `changed` are shared and do not know which
 - Writer side (`publish.rs`): the stored backend (`publish/settings`) chooses the files and the
   steps of `site` and `archive`; the index and the texts come from one shared function (`collect`).
 - Follower side (`follow.rs`): the writer id names the backend; only the way the bytes of the
-  index and the texts arrive differs. GitHub's arrive as streams (5.8); a channel's will arrive as
-  collect answers (5.7). Both end in the same two functions: `index_ended` (the reader rules, the
+  index and the texts arrive differs. GitHub's arrive as awaited HTTP answers (5.8); a channel's
+  will arrive as collect answers (5.7). Both end in the same two functions: `index_ended` (the reader rules, the
   changed versions, the versions to read) and `keep` (a version kept once, never rewritten).
 
 A new backend is a new `backend` case, a new address form, its files in `publish.rs` and its way of
 fetching in `follow.rs`; a backend never writes anywhere itself (F-PUB-5). The writer id says which
 backend a followed writer uses: a follower finds it from the address alone. A Rust trait over the
-fetching waits for the second backend: GitHub's fetch is asynchronous (streams) and a channel's is a
+fetching waits for the second backend: GitHub's fetch is asynchronous and a channel's is a
 collect within one call, so one trait would fit only one of them today (S222's spike).
 
 ### 5.6 Publishing
@@ -523,11 +514,10 @@ Realises: F-PUB-1, F-PUB-5, F-FOLLOW-4, F-FOLLOW-8
   with `SHA256SUMS` (5.11) before the push, which catches every other cause
   (`.git/info/attributes`, `core.attributesFile`).
 - Follower side: `refresh` GETs the index, then the texts not kept yet (5.9), from
-  `raw.githubusercontent.com` (4.2), the one host of the mod's network grant, each by
-  `https-stream.start` with `{"url": <url>, "method": "GET"}`; a host outside the grant is refused at
-  the call (`destination`). A status other than 200
-  for the index (`<writer>: status <n>`), a stream that ends other than `closed` (`<writer>: the
-  read failed: <outcome>`), an index above 4 MiB (`<writer>: index.json is above 4 MiB`) or a reader
+  `raw.githubusercontent.com` (4.2), the one host of the mod's network grant, by awaited
+  `wasi:http/client.send`. A host outside the grant is refused by the host. A status other than 200
+  for the index (`<writer>: status <n>`), a failed response (`<writer>: the read failed: <cause>`),
+  an index above 4 MiB (`<writer>: index.json is above 4 MiB`) or a reader
   rule of the index that fails ends the read with the cause; a 404 for the index reads `<writer>: no blog-based/index.json
   on branch <branch> (is the repository public and pushed?)`. A text that fails is skipped and named,
   as in 4.2. A writer's Pages host (`<owner>.github.io` or their own domain) is never reached: watane
@@ -535,10 +525,9 @@ Realises: F-PUB-1, F-PUB-5, F-FOLLOW-4, F-FOLLOW-8
   cannot be granted; the raw host reads the same branch.
 - `raw.githubusercontent.com` caches for some minutes: a new version reaches a follower who asks
   within minutes of the push (FUNCTIONAL, Quality).
-- Tests: the reader is tested offline in `follow.rs`'s unit tests: `kv::start_get` is stubbed under
-  `cfg(test)` and the tests drive `stream-sink` (`items`, `ended`) with recorded answers (status,
-  chunks, outcomes). The live read through `raw.githubusercontent.com` is `tests/journey/bob.sh`, on
-  macOS in `delivery.yml`.
+- Tests: the reader is tested offline with awaited HTTP fakes (including a body delivered in
+  parts and a failed read) in `tests/following.json` and focused logic tests. The live read through
+  `raw.githubusercontent.com` is `tests/journey/bob.sh`, on macOS in `delivery.yml`.
 
 ### 5.9 Following
 
@@ -547,38 +536,28 @@ Realises: F-FOLLOW-*
 - `follow` parses the address (4.2), refuses one of no form (F-FOLLOW-2), appends the writer id to
   `writers` once, and answers the writer; it reads nothing from the network. Until the first read,
   the writer's `name` is its address.
-- `refresh` starts a GET of the index and answers at once: `kept` 0, `remaining` the versions of the
-  last kept index that are not kept yet, `error` none (or why the read could not start). The read
-  goes on in the host's calls of `stream-sink` (5.8): `items` keeps the status and the body chunks of
-  a stream in `stream/<s>`, up to 4 MiB, and cancels a stream that sends more; `ended` handles a
-  finished stream. When the index's stream ends, the index passes 4.2's reader rules, the changed
-  versions are marked, the index is kept, and every published version not kept, in the index's
-  order, is queued; at most 4 texts are read at once (the host allows 32 open streams per mod), and
-  each text's `ended` keeps it when its SHA-256 is the index's, then starts the next. A text that
-  does not match is skipped and named, and the read goes on (4.2). When nothing is queued or in
-  flight, the read ends: `error` names the skipped versions (at most 10, the rest counted), or is
-  none. Every `error` kept for a writer holds at most 300 characters, cut with `…`, since a hostile
+- `refresh` awaits the index, validates it by 4.2's reader rules, then awaits each version it has
+  not kept, in index order. Each answer is read with a 4 MiB cap; a text whose hash differs is
+  skipped and named, and the read goes on. The call answers `progress` after all reads finish:
+  `kept` counts newly kept versions, `remaining` counts versions still missing, and `error` names
+  failed reads (at most 10 skipped versions, the rest counted) or is none. Every `error` kept for
+  a writer holds at most 300 characters, cut with `…`, since a hostile
   index's rule or parse message can copy much of its text (S224, #29). It quotes no text of the
   index: a bad post id is named by its place (`post <n> of index.json has a bad id`), a `format`
   that is not a number is named so, and a parse message keeps no string value it would quote; and
   each character that watane's text rules refuse (a control or direction character, from a host's
   message too), and each line or paragraph separator, zero-width space or byte order mark, becomes
   U+FFFD (S231, #32, review A1.3). `writers` caps and filters a kept error again when it shows it, so
-  one kept by an earlier build is shown so too (review S231 A1.1, R2.1). A stream that ends without closing is named in words
-  (`the read failed: <why>`, `the read timed out`), never as debug text (#33).
-- Each call stays within watane's limits (host 6.2) by construction: an `items` call writes at
-  most one batch of the host (1 MiB); the index's `ended` writes the index (at most 4 MiB) and
-  `writer/<k>` (at most 5 MiB); a text's `ended` writes one text (at most 4 MiB) with its hash and
-  title and `writer/<k>`. No call holds more than one index or one text.
-- A `refresh` while a read of that writer is in flight starts nothing. A read begun under an
-  earlier start of the host (`host-info.generation` differs) lost its streams, so `refresh` starts
-  it again.
-- The page calls `refresh` once and re-reads the writers on each `changed` message, which the host
-  sends after each `stream-sink` call that wrote; an agent calls `writers` until no writer is
-  `reading`. A writer is `reading` while `read/<k>` holds a read of this start of the host (S231,
-  #33). `posts.write` and every other call reach the logic through the page's `/call` or
+  one kept by an earlier build is shown so too (review S231 A1.1, R2.1). A failed HTTP read is
+  named in words, never as debug text (#33).
+- The call keeps at most one response body in memory. It commits each accepted index and kept
+  version with `state.commit` before awaiting the next request, so earlier accepted versions
+  survive cancellation. An interrupted read leaves no in-flight marker and the next request can
+  retry missing versions. `posts.write` and every other call reach the logic through the page's `/call` or
   MCP, whose bodies are at most 1 MiB (host 4), so a writer saves texts below 1 MiB; readers still
-  accept texts up to 4 MiB (4.2).
+  accept texts up to 4 MiB (4.2). The page awaits the `refresh` promise; while pending it shows
+  "Checking…", and on resolution re-reads writers. If the page closes, its local pending note
+  ends with it; opening the page shows the kept data and another Check retries.
 - A kept version is never rewritten. When an index's `sha256` for a kept version differs from the
   kept hash, the version is added to `changed` and its kept text stays (F-FOLLOW-7). A text changed
   on the backend while its index still gives the kept hash is not seen (6, Not protected).
@@ -600,17 +579,17 @@ files. A Download action saves `archive`, decoded, as `blog-based-site.tar`, the
 then start from that file. No file content is offered to copy: a clipboard can change line ends. A
 Following view takes an address, lists the writers with their posts, reads a followed version
 read-only, shows `waiting`, `error` and `changed` in words, and, when the follower asks for new
-posts, calls `refresh` and shows the writers again on each `changed` message (5.9). Every followed
+posts, awaits `refresh` and shows the writers again when each call settles (5.9). Every followed
 text, name and title is set as text, never as HTML. A writer is shown by her address, in its own
 element; the name is shown apart from it as her claim ("calls themselves “<name>”"), since a name can
 imitate an address (S224, #29); a writer whose name is still its address (no read yet) or empty shows
 no claim (S231, #33). The Check action says "No writers to check." with none followed,
-or "Checking…" until no writer is `reading`; then "Could not check: …" (by address) for each writer
-with an `error`, whether its `refresh` or its read left it, or "Checked." (S231, #33; review S231
+or "Checking…" until its refresh promises settle; then "Could not check: …" (by address) for each writer
+  with an `error`, whether its `refresh` or its read left it, or "Checked." (S231, #33; review S231
 F1.1: a writer whose `refresh` errs, such as a channel writer, does not end the others' check),
 and "<address>: the check could not start" for each writer whose `refresh` call the host rejected
 (review S231 P2.1).
-A writer whose index lists many posts holds "Checking…" until its reads end, so a hostile index
+A writer whose index lists many posts holds "Checking…" until its awaited refresh ends, so a hostile index
 can delay the note for the other writers; this is availability only (review S231 A1.2).
 A second Check click while the first click's refreshes still run starts the list of rejected
 refreshes again, so the note can come early or name a writer twice; this changes its wording only
@@ -726,7 +705,7 @@ named here gets the adversary):
 
 | Id | Boundary | Attacker | Holds it | Files |
 |---|---|---|---|---|
-| B1 | untrusted network content into state: what a GitHub repository (or GitHub) answers becomes kept versions only through 4.2's reader rules, the 4 MiB body cap, the SHA-256 of each text, and keep-first | a followed writer, anyone who can push to her repository, or GitHub | `items` caps a body at 4 MiB and cancels the stream; `index_ended` writes nothing of an index that fails the rules; `keep` writes a version once; each call's writes stay within 5.9's per-call limits (an `items` call at most one 1 MiB batch; an index's `ended` the index, at most 4 MiB, and `writer/<k>`, at most 5 MiB; a text's `ended` one text of at most 4 MiB with its hash and title); a kept `error` is capped at 300 characters, quotes no index text and holds no control, direction, separator or listed invisible character (not every Unicode Cf) (S231, #32), and `writers` caps and filters it again when it shows it (review S231 A1.1, R2.1) | `logic/src/follow.rs`, `logic/src/format.rs`, `logic/src/kv.rs` |
+| B1 | untrusted network content into state: what a GitHub repository (or GitHub) answers becomes kept versions only through 4.2's reader rules, the 4 MiB body cap, the SHA-256 of each text, and keep-first | a followed writer, anyone who can push to her repository, or GitHub | the awaited HTTP reader caps each body at 4 MiB; `index_ended` writes nothing of an index that fails the rules; `keep` writes a version once; `state.commit` records accepted versions before another await; a kept `error` is capped at 300 characters, quotes no index text and holds no control, direction, separator or listed invisible character (not every Unicode Cf) (S231, #32), and `writers` caps and filters it again when it shows it (review S231 A1.1, R2.1) | `logic/src/follow.rs`, `logic/src/format.rs`, `logic/src/kv.rs` |
 | B2 | followed text, names and titles into the page: shown as text, never as HTML | the same | `textContent` only; a writer shown by address, the name apart as her claim | `ui/app.js`, `ui/index.html` |
 | B3 | what leaves the machine: `site` and `archive` hold only published versions (F-PUB-3); requests go only to `raw.githubusercontent.com` (the grant), at URLs built from a parsed address and ids and versions that passed 4.2's rules | a caller of the mod, a hostile index (ids and versions in URLs) | `collect` reads versions 1 to `published/<id>`; `raw_url` from a parsed `Repo`; the host refuses other hosts | `logic/src/publish.rs`, `logic/src/format.rs`, `logic/src/follow.rs`, `mod.toml`, `wit/world.wit` |
 | B4 | the steps run on the writer's machine with her rights: they write only `blog-based/` files that pass both checks, and nothing else | a changed archive between `site` and the fetch, or a hostile build's archive | the listing, path and `SHA256SUMS` checks of 5.11, and no link or path of another kind where step 2 writes, before any write; scripts quoted for any shell | `logic/src/publish.rs`, `logic/src/codec.rs`, `tests/delivery/` |
@@ -787,10 +766,8 @@ Not protected:
   fuel and time limits and keeps what was kept.
 - GitHub Pages renders a published text that starts with front matter (`---`): people who read it on
   Pages see it rendered; followers read the raw bytes (4.2, #17 P4.5).
-- a read in flight holds its body chunks in state until its stream ends; a stream the host never
-  ends (a host that stops mid-read) leaves them until the next `refresh` of that writer after a new
-  host start, which starts the read again; the stale chunks of the old streams stay (at most 4
-  texts of 4 MiB per writer).
+- a cancelled or interrupted read can leave already committed versions, and a later `refresh`
+  retries the missing ones. It leaves no body chunks or read marker in state.
 - a followed writer, or a pack claiming one, can fill the follower's 256 MiB `quota_bytes` (host
   6.2) with about 64 versions of 4 MiB. After that, the follower's own `posts.write` fails, and there
   is no unfollow (FUNCTIONAL Later). This needs a writer the follower chose to follow; its fix
@@ -813,8 +790,8 @@ Realises: – (sections 3 to 5)
 | GitHub writers are read from `raw.githubusercontent.com`, not from their Pages host | watane grants hosts only from `mod.toml`, per release, by exact name (W2; host 6.8), so a host per writer cannot be granted; the raw URL is watane's own default base (W30) | medium: a writer on another host needs a host granted at run time, a watane change |
 | The index carries each version's SHA-256 | a follower can tell a changed version without reading it again, and checks each text it reads | high: part of the format |
 | Texts are `.txt` files | GitHub Pages renders `.md` files even without front matter | high: part of the format |
-| The follower reads GitHub through `watane:host/https-stream`, not `wasi:http` | watane 0.1.1's host links no `wasi:http` (S222's spike); `https-stream` reaches the hosts of the same `[http]` grant (host 19.4) | low: the read is behind `kv::start_get` and `stream-sink`; `wasi:http` would make it synchronous again |
-| `refresh` starts the read and answers at once; the read goes on in `stream-sink` calls, at most 4 texts at a time, each kept in the call that ends its stream | an answer arrives only in later calls (host 19.2); one text per call keeps every call far below 16 MiB of writes (`call_write_bytes`, host 6.2) and its 10 s | low |
+| The follower reads GitHub through awaited `wasi:http@0.3` | watane 0.2.0 links it under the exact `[http]` host grant | low: the transport stays behind `kv` |
+| `refresh` answers after the read ends and commits each accepted version before the next await | the answer can report actual progress, and cancellation leaves no stale read marker | low |
 | The steps fetch the archive from the page's `/call`, as `sh -c` scripts | no token on a command line, one JSON answer; any shell of the agent runs them the same (S219 P3.3, P4.1) | low |
 | A post pack carries its texts as ASCII Rust string data (`escape_default`) in `logic/src/site.rs`, published with `--no-source` | watane-dev builds only `wit/**`, `logic/Cargo.toml` and `logic/src/**/*.rs` (dev 6.3); ASCII cannot be renormalised on its way to disk | medium: a data file in packages would be a watane change (dev 6.3, pkg 6.1) |
 | The files reach disk as one base64 ustar archive with `SHA256SUMS`, by commands, never through an agent's context or a clipboard; `site` answers only the steps and the archive's SHA-256 | MCP results are truncated, an agent can rewrite text, a clipboard can change line ends; a mismatched text is skipped by followers for good (review S219 F2.1) | low: the delivery is not part of the published format |
