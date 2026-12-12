@@ -6,6 +6,23 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
+### S461: blog-based upkeep (#68, #69)
+
+Upkeep (exempt from the size rule). Guards first: #68 makes cloud build and review sessions install no
+`watane-dev`, which every later slice's teams need.
+
+1. A fresh cloud session runs `.claude/factory/cloud-setup.sh` and then has `watane-dev --version` at
+   the pin `.github/workflows/factory-ci.yml` uses, from one source of the pin (#68, *guard*).
+2. Each item of #69 holds: R2.1 recorded in spec/TECHNICAL.md section 6 (Not protected); removing the
+   index-commit pin or the mod's cap check fails a test (cap at 1 MiB and 1 MiB + 1, one constant); the
+   reload check of `regress_S335_reopen_mid_read.js` can fail; the page caps or filters refresh error
+   text; the page lines the S335 validator named have tests; warm test time is back near 18 s (#69,
+   *polish*).
+
+Touches: `.claude/factory/cloud-setup.sh`, `.github/workflows/`, `logic/src/` (follow, kv, publish),
+`ui/app.js`, `tests/ui/`, `spec/TECHNICAL.md` section 6. Constraints: no new reach and no change to the
+1 MiB cap; the PR body says `Fixes #68` and `Fixes #69` (or `Refs` with what is left).
+
 ## Done
 
 In `factory/DONE.md`.
