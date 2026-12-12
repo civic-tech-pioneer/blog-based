@@ -223,3 +223,21 @@ Sketched 2026-12-11 by Deputy Paper, placed 2026-12-12 by Deputy Rock. Main line
 
 Done 2026-12-12 (PR #67, 8ff13021 rebase): Alice follows a writer on watane 0.2.0 through awaited reads to raw.githubusercontent.com: new posts and versions arrive when the read ends, a changed version is named, a read that fails says why in words, and a reload or host restart mid-read never leaves a hanging check. async-first M5 done. Followed reads and published indexes and texts are capped at the host's 1 MiB (was 4 MiB). Builder Codex, reviewer Claude; 2 rounds (3/7, 0/6 approve), plus one CI fix before review (WASI P2 and P3 targets). Adversary HELD, user-sim ACCEPTED. Accepted risks R1.1 to R1.5, R2.1 (to record, #69). Follow-ups: #68 (cloud-setup), #69. About 3 h in flight.
 
+### S461: blog-based upkeep (#68, #69)
+
+Upkeep (exempt from the size rule). Guards first: #68 makes cloud build and review sessions install no
+`watane-dev`, which every later slice's teams need.
+
+1. A fresh cloud session runs `.claude/factory/cloud-setup.sh` and then has `watane-dev --version` at
+   the pin `.github/workflows/factory-ci.yml` uses, from one source of the pin (#68, *guard*).
+2. Each item of #69 holds: R2.1 recorded in spec/TECHNICAL.md section 6 (Not protected); removing the
+   index-commit pin or the mod's cap check fails a test (cap at 1 MiB and 1 MiB + 1, one constant); the
+   reload check of `regress_S335_reopen_mid_read.js` can fail; the page caps or filters refresh error
+   text; the page lines the S335 validator named have tests; warm test time is back near 18 s (#69,
+   *polish*).
+
+Touches: `.claude/factory/cloud-setup.sh`, `.github/workflows/`, `logic/src/` (follow, kv, publish),
+`ui/app.js`, `tests/ui/`, `spec/TECHNICAL.md` section 6. Constraints: no new reach and no change to the
+1 MiB cap; the PR body says `Fixes #68` and `Fixes #69` (or `Refs` with what is left).
+
+Done 2026-12-12 (PR #71, 3c2dcca9 rebase; Fixes #68 #69). Digest: a fresh cloud session sets up watane-dev from the CI-pinned, SHA-256-checked release archive, even on an old stable toolchain, and doctor is ok in about 30 s. Builder Codex, reviewer Claude; r1 2/8, r2 0/6 approve; user-sim ACCEPTED, adversary HELD. Accepted risks R2.1 to R2.4 (setup toolchain, not a section 6 boundary), recorded through #73. Polish and robustness: #72, #73. P1.4 (cloud-setup source in watane-mods factory/) stays a proposed factory change (watane-mods#27). In flight about 1 h 25 m.
