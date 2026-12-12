@@ -10,6 +10,7 @@ mod imp {
     use crate::wasi::http::types::{Fields, Request, Response, Scheme};
     use crate::watane::host::state;
     use crate::wit_future;
+    use wit_bindgen::rt::async_support::StreamResult;
 
     pub fn get(key: &str) -> Option<Vec<u8>> {
         state::get(key).expect("state read")
@@ -44,10 +45,17 @@ mod imp {
         drop(done_writer);
         let (mut body, trailers) = Response::consume_body(response, done);
         let mut bytes = Vec::new();
-        while let Some(byte) = body.next().await {
-            bytes.push(byte);
+        loop {
+            let capacity = (MAX_BYTES + 1 - bytes.len()).min(64 * 1024);
+            let (result, chunk) = body.read(Vec::with_capacity(capacity)).await;
+            bytes.extend_from_slice(&chunk);
             if bytes.len() > MAX_BYTES {
                 return Err("above 4 MiB".into());
+            }
+            match result {
+                StreamResult::Complete(_) => {},
+                StreamResult::Dropped => break,
+                StreamResult::Cancelled => return Err("the read was cancelled".into()),
             }
         }
         trailers
