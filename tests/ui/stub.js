@@ -14,6 +14,8 @@ window.__cur = { backend: null, name: '', address: null };
 window.__writers = JSON.parse(sessionStorage.getItem('stub-writers') || '[]');
 window.__refreshes = [{ kept: 0, remaining: 1, error: null }];
 window.__pendingRefreshes = {};
+window.__writersReadCount = 0;
+window.__rejectWriterReadAt = 0;
 window.__publishErr = null;
 window.__archive = 'TARDATA';
 window.watane = {
@@ -40,11 +42,17 @@ window.watane = {
     if (fn === 'publish.site') return Promise.resolve({ ok: { files: 3, 'archive-sha256': 'abc123', 'archive-bytes': 5, steps: ['Step one', 'Step two'] } });
     if (fn === 'publish.archive') return Promise.resolve({ ok: 'blog-based-archive:' + btoa(window.__archive) });
     if (fn === 'following.follow') { const w = { id: 'w1', address: args.address, name: 'Alice', posts: [{ id: 'a1', title: '<img src=x onerror=window.__pwned=1>', version: 2 }], waiting: false, error: null }; window.__writers.push(w); return Promise.resolve({ ok: w }); }
-    if (fn === 'following.writers') return Promise.resolve(window.__writers);
+    if (fn === 'following.writers') {
+      window.__writersReadCount++;
+      if (window.__writersReadCount === window.__rejectWriterReadAt) return Promise.reject({ message: 'writer list unavailable' });
+      return Promise.resolve(JSON.parse(JSON.stringify(window.__writers)));
+    }
     if (fn === 'following.refresh') {
       const r = window.__refreshes.shift() || { kept: 0, remaining: 0, error: null };
       const w = window.__writers.find((x) => x.id === args.writer);
+      if (w && r.addPost) w.posts.push(r.addPost);
       if (w && r.error) w.error = r.error;
+      if (r.reject) return Promise.reject({ message: r.reject });
       if (r.remaining && !r.error) return new Promise((resolve) => { window.__pendingRefreshes[args.writer] = resolve; });
       return Promise.resolve({ ok: r });
     }

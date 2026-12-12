@@ -15,7 +15,7 @@ let checking = false;
 let checkFailed = []; // the writers of this check whose refresh the host rejected or answered err
 const state = { id: null, title: '', latest: 0, viewing: null, editing: true, base: '' };
 
-const fail = (error) => { alertLine.textContent = (error && error.message) || String(error); };
+const fail = (error) => { alertLine.textContent = safeError((error && error.message) || String(error)); };
 const clear = () => { alertLine.textContent = ''; };
 // Calls a function; resolves with the value, shows an err reply or a rejection in the alert line and resolves null.
 const call = (fn, args, onError) => watane.call(fn, args === undefined ? null : args).then((reply) => {
@@ -314,7 +314,7 @@ function renderWriters(list) {
     }
     if (writer.error) {
       const e = document.createElement('div');
-      e.textContent = 'Error: ' + writer.error;
+      e.textContent = 'Error: ' + safeError(writer.error);
       li.appendChild(e);
     }
     const posts = document.createElement('ul');
@@ -339,7 +339,14 @@ function renderWriters(list) {
   }
 }
 // Named by the address, never the claimed name (#29); most errors already start with it.
-const byAddress = (writer, error) => (error.startsWith(writer.address) ? error : writer.address + ': ' + error);
+const safeError = (error) => {
+  const clean = Array.from(String(error)).filter((c) => !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(c));
+  return clean.length > 300 ? clean.slice(0, 299).join('') + '…' : clean.join('');
+};
+const byAddress = (writer, error) => {
+  const message = safeError(error);
+  return message.startsWith(writer.address) ? message : writer.address + ': ' + message;
+};
 
 const readWriters = () => {
   return call('following.writers').then((list) => {
@@ -374,7 +381,7 @@ $('check').addEventListener('click', async () => {
   }
   const done = await readWriters() || [];
   const problems = done.filter((w) => w.error).map((w) => byAddress(w, w.error)).concat(checkFailed);
-  note.textContent = problems.length ? 'Could not check: ' + problems.join('; ') : 'Checked.';
+  note.textContent = problems.length ? 'Could not check: ' + safeError(problems.join('; ')) : 'Checked.';
   checking = false;
 });
 

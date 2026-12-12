@@ -1,0 +1,50 @@
+// F-FOLLOW-4, F-FOLLOW-8: show settled writers and bound errors from old state or rejected calls.
+const { run } = require('./stub');
+run('regress_S461_page_safety', async (p) => {
+  const failures = [];
+  await p.evaluate(() => {
+    window.__writers = [
+      { id: 'w1', address: 'github:a/one@main', name: 'One', posts: [], waiting: false, error: null },
+      { id: 'w2', address: 'github:b/two@main', name: 'Two', posts: [], waiting: false, error: null },
+    ];
+    window.__refreshes = [
+      { kept: 1, remaining: 0, error: null, addPost: { id: 'p1', title: 'New post', version: 1 } },
+      { kept: 0, remaining: 1, error: null },
+    ];
+    window.__sendChanged();
+  });
+  await p.click('#check');
+  await p.waitForFunction(() => window.__pendingRefreshes.w2);
+  if (!(await p.locator('#writers').textContent()).includes('New post')) failures.push('first writer was not rendered while second read waited');
+  await p.evaluate(() => window.__readEnds('w2', null));
+  await p.waitForFunction(() => document.querySelector('#check-note').textContent === 'Checked.');
+
+  await p.evaluate(() => {
+    window.__rejectWriterReadAt = window.__writersReadCount + 2;
+    window.__refreshes = [{ kept: 0, remaining: 0, error: null }, { kept: 0, remaining: 0, error: null }];
+  });
+  await p.click('#check');
+  await p.waitForFunction(() => document.querySelector('#check-note').textContent === 'Checked.');
+  await p.click('#check');
+  await p.waitForFunction(() => window.__calls.filter((c) => c.fn === 'following.refresh').length >= 6);
+  await p.waitForFunction(() => document.querySelector('#check-note').textContent === 'Checked.');
+
+  await p.evaluate(() => {
+    window.__writers[0].error = 'x'.repeat(500) + '\u202e\n';
+    window.__sendChanged();
+  });
+  await p.waitForFunction(() => document.querySelector('#writers .writer').textContent.includes('Error:'));
+  const oldError = await p.locator('#writers .writer').first().textContent();
+  if (oldError.includes('\u202e') || oldError.includes('x'.repeat(301))) failures.push('old writer error was not filtered and capped');
+  await p.evaluate(() => {
+    window.__writers[0].error = null;
+    window.__refreshes = [{ reject: 'z'.repeat(500) + '\u202e\n' }, { kept: 0, remaining: 0, error: null }];
+  });
+  await p.click('#check');
+  await p.waitForFunction(() => document.querySelector('#check-note').textContent.startsWith('Could not check:'));
+  const note = await p.locator('#check-note').textContent();
+  if (note.includes('\u202e') || note.includes('\n') || note.includes('z'.repeat(301)) || note.length > 318) failures.push('refresh rejection was not filtered and capped');
+  const alert = await p.locator('#error').textContent();
+  if (alert.includes('\u202e') || alert.includes('\n') || alert.includes('z'.repeat(301))) failures.push('refresh rejection escaped into the alert line');
+  return failures;
+});

@@ -7,7 +7,9 @@ run('regress_S335_reopen_mid_read', async (p) => {
   await p.waitForSelector('#writers .writer');
   await p.click('#check');
   await p.waitForFunction(() => document.querySelector('#check-note').textContent.startsWith('Checking'));
+  await p.evaluate(() => sessionStorage.setItem('stub-writers', JSON.stringify(window.__writers)));
   await p.reload({ waitUntil: 'domcontentloaded' });
+  await p.waitForSelector('#writers .writer');
   if ((await p.locator('#check-note').textContent()).includes('Checking')) failures.push('stale checking note after reopen');
   await p.fill('#address', 'github:alice/notes@main');
   await p.click('#follow button');
