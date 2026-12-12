@@ -149,7 +149,7 @@ fn collect(settings: &StoredSettings, with: Option<(&str, u32)>) -> Result<Site,
         for v in 1..=n {
             let body = text(&id, v).ok_or_else(|| format!("post {id} has no version {v}"))?;
             if body.len() > MAX_BYTES {
-                return Err(format!("{id} version {v} is above 4 MiB, which readers refuse"));
+                return Err(format!("{id} version {v} is above 1 MiB, which readers refuse"));
             }
             let t = title(&body);
             if let Err(rule) = format::text_rule(&t, 280) {
@@ -168,7 +168,7 @@ fn collect(settings: &StoredSettings, with: Option<(&str, u32)>) -> Result<Site,
 /// The index bounds that readers apply (TECHNICAL 4.2).
 pub(crate) fn check_index(index: &Index) -> Result<(), String> {
     if index.posts.len() > MAX_POSTS || format::write_index(index).len() > MAX_BYTES {
-        return Err("the index would be above 4 MiB or hold more than 10 000 posts, which readers refuse".into());
+        return Err("the index would be above 1 MiB or hold more than 10 000 posts, which readers refuse".into());
     }
     Ok(())
 }
@@ -380,28 +380,28 @@ mod tests {
         <Mod as Publish>::choose(github(), "Alice".into()).unwrap();
         assert_eq!(
             <Mod as Publish>::publish("p1".into(), 1).unwrap_err(),
-            "p1 version 1 is above 4 MiB, which readers refuse"
+            "p1 version 1 is above 1 MiB, which readers refuse"
         );
-        // Three texts of 4 MiB: an archive answer of about 16 MiB, above C.
+        // Ten texts of 1 MiB exceed the archive answer cap C.
         reset();
         <Mod as Publish>::choose(github(), "Alice".into()).unwrap();
-        for i in 0..3 {
+        for i in 0..10 {
             <Mod as Posts>::write(None, format!("# {i}\n{}", "y".repeat(MAX_BYTES - 4))).unwrap();
         }
-        <Mod as Publish>::publish("p1".into(), 1).unwrap();
-        <Mod as Publish>::publish("p2".into(), 1).unwrap();
+        let refused = (1..=10).find(|i| <Mod as Publish>::publish(format!("p{i}"), 1).is_err()).unwrap();
+        assert!(refused > 1);
         assert_eq!(
-            <Mod as Publish>::publish("p3".into(), 1).unwrap_err(),
+            <Mod as Publish>::publish(format!("p{refused}"), 1).unwrap_err(),
             format!("the published files would be above {ARCHIVE_CAP} bytes")
         );
-        assert_eq!(super::published("p3"), 0, "a refused publish changes nothing");
+        assert_eq!(super::published(&format!("p{refused}")), 0, "a refused publish changes nothing");
         let many = Index {
             format: 1,
             writer: "w".into(),
             name: "n".into(),
             posts: (1..=MAX_POSTS as u32 + 1).map(|i| IndexPost { id: format!("p{i}"), versions: vec![] }).collect(),
         };
-        assert!(check_index(&many).unwrap_err().starts_with("the index would be above 4 MiB"));
+        assert!(check_index(&many).unwrap_err().starts_with("the index would be above 1 MiB"));
         assert_eq!(answer_bytes(3), PREFIX.len() + 4);
     }
 
@@ -462,7 +462,7 @@ mod tests {
         assert_eq!(format::write_index(&i).len(), MAX_BYTES);
         assert!(check_index(&i).is_ok());
         i.name.push('n');
-        assert!(check_index(&i).unwrap_err().starts_with("the index would be above 4 MiB"));
+        assert!(check_index(&i).unwrap_err().starts_with("the index would be above 1 MiB"));
         let posts = (1..=MAX_POSTS as u32).map(|n| IndexPost { id: format!("p{n}"), versions: vec![] }).collect();
         assert!(check_index(&Index { format: 1, writer: "w".into(), name: "n".into(), posts }).is_ok());
     }
@@ -478,7 +478,7 @@ mod tests {
             <Mod as Posts>::write(Some("p1".into()), format!("# {pad}{v:05}")).unwrap();
         }
         let e = <Mod as Publish>::publish("p1".into(), 12_000).unwrap_err();
-        assert!(e.starts_with("the index would be above 4 MiB"), "{e}");
+        assert!(e.starts_with("the index would be above 1 MiB"), "{e}");
         assert_eq!(super::published("p1"), 0, "a refused publish changes nothing");
     }
 

@@ -5,7 +5,7 @@ run('regress_S231_stale_writers_read', async (p) => {
   const f = [];
   const note = () => p.evaluate(() => document.querySelector('#check-note').textContent);
   await p.evaluate(() => {
-    window.__writers.push({ id: 'w1', address: 'github:a/b@main', name: '', posts: [], waiting: false, reading: false, error: null });
+    window.__writers.push({ id: 'w1', address: 'github:a/b@main', name: '', posts: [], waiting: false, error: null });
     const orig = window.watane.call;
     let hold = false;
     window.watane.call = (fn, args) => {

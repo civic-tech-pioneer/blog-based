@@ -24,6 +24,8 @@ Realises: – (the product is a watane mod; VB1, VB2)
   (serde, serde_json, wit-bindgen). It has no files, clock or randomness; its only network is
   HTTPS to `raw.githubusercontent.com`, on a follower's request (5.8). Each call runs in a fresh
   instance, and its writes become visible only when the call succeeds.
+  The P3 standard library brings in `wasi:cli`, `wasi:clocks` and `wasi:filesystem@0.3.0`
+  interfaces; blog-based does not call them or request a filesystem, clock or CLI grant.
 - blog-based never holds an account, password or token: it never writes to a backend itself
   (F-PUB-5, watane W30).
 - The page is static files in `ui/`, with no inline script and nothing from another site.
@@ -179,8 +181,8 @@ in an async world. A pack imports no network interface.
 Refusals, as the `err` string: `a backend is needed` (F-PUB-7), `no post <id>`,
 `post <id> has no version <n>`, `nothing is published yet`, `a name needs 1 to 56 characters`,
 `a name breaks watane's text rules: <rule>`, `the title of <id> version <n> breaks watane's text
-rules: <rule>`, `<id> version <n> is above 4 MiB, which readers refuse`, `the index would be above
-4 MiB or hold more than 10 000 posts, which readers refuse`, `the published files would be above
+rules: <rule>`, `<id> version <n> is above 1 MiB, which readers refuse`, `the index would be above
+1 MiB or hold more than 10 000 posts, which readers refuse`, `the published files would be above
 <C> bytes` (5.11),
 `not a channel link: <why>`, `not a GitHub repository: <why>`, `publishing to a watane channel
 comes in a later version of blog-based` (until 5.7 is built), `blog-based follows watane:<key>@<base>#blog-based-posts, github:<owner>/<repo>[@<branch>] or https://github.com/<owner>/<repo>`
@@ -279,9 +281,11 @@ blog-based/
   id that is not `p` and a number from 1 to 4 294 967 295 (u32) without leading zeros, an id that
   appears twice (`post <id> appears twice`), versions that
   are not 1 to n in order, a `sha256` that is not 64 lowercase hex, a name or a title that breaks
-  watane's text rules (3.2), an `index.json` or a text above 4 MiB, and more than 10 000 posts. A
-  writer never publishes what these rules refuse: `publish` refuses a text above 4 MiB, and
-  `publish` and `site` refuse an index above 4 MiB or with more than 10 000 posts (5.6).
+  watane's text rules (3.2), an `index.json` or a text above 1 MiB, and more than 10 000 posts. A
+  writer never publishes what these rules refuse: `publish` refuses a text above 1 MiB, and
+  `publish` and `site` refuse an index above 1 MiB or with more than 10 000 posts (5.6).
+  There is no separate per-post version count bound: the index byte cap and valid u32 versions
+  are the effective limits (review S335 R1.4).
 - A text whose SHA-256 is not its index's is not kept: the read skips it, names it in the error
   (`<writer>: <id> version <n> does not match its index`) and goes on to the next version; the
   version stays to be read.
@@ -300,6 +304,8 @@ repo    = 1*100( ALPHA / DIGIT / "-" / "_" / "." )      ; not "." or ".."
 branch  = 1*100( ALPHA / DIGIT / "-" / "_" / "." / "/" ) ; no "..", no "//", no "/" at an end
 key     = 52 z-base-32 characters                      ; watane's publisher key text
 ```
+The branch grammar still accepts a dot path segment such as `a/./b`; that segment is not
+canonicalized before the raw URL is made (review S335 R1.5).
 
 - The writer id: `github:<owner>/<repo>@<branch>` with owner and repo in lowercase (GitHub names
   ignore case), or `watane:<key>`; the base of a channel link is where to read, not who (watane dist
@@ -394,8 +400,8 @@ Realises: F-PUB-1, F-PUB-2, F-PUB-3, F-PUB-4, F-PUB-6, F-PUB-7
   Changing the backend keeps every `published/<id>`: the next `site` carries all of them to the new
   backend.
 - `publish(id, n)` refuses with no backend, an unknown post or version, a title of versions 1 to n
-  that breaks watane's text rules (3.2), a text of versions 1 to n above 4 MiB, an index that would
-  then be above 4 MiB or hold more than 10 000 posts (4.2), or published files that would then be
+  that breaks watane's text rules (3.2), a text of versions 1 to n above 1 MiB, an index that would
+  then be above 1 MiB or hold more than 10 000 posts (4.2), or published files that would then be
   above the cap C for the chosen backend (5.11); else it sets `published/<id>` to the larger of n
   and its value. It never lowers it (F-PUB-4).
 - `site` refuses with no backend, with nothing published (except for a channel with no link yet,
@@ -475,7 +481,7 @@ Limits: with `--no-source` the package holds only `mod.toml`, `deps.json`, the W
 `logic.wasm` (pkg 6.1), far from pkg 6.3's 4096 files. The texts live in `logic.wasm`, which is at
 most 64 MiB (pkg 4.9), and in the pack's memory, which is at most 64 MiB (host 6.2). The cap C of
 5.11 on blog-based's own answer is far below both, so it bounds the pack too; a pack's answers to
-`index(writer)` are bounded by 4.2's 4 MiB index. A writer with more publishes on GitHub Pages.
+`index(writer)` are bounded by 4.2's 1 MiB index. A writer with more publishes on GitHub Pages.
 
 Each `publish --push` adds a whole pack, every published text included, to the channel's site
 repository (dist 4.3 keeps each `packages/<id>`), so that repository grows with the number of
@@ -495,7 +501,7 @@ above 100 MiB; a writer who publishes often publishes several versions at once.
   one refresh holds one writer's entries, not every installed pack's index. Entries are merged per
   (id, version); two entries of one version with different `sha256` are a conflict: that version is
   not kept and is named in the error, the read goes on. The merged entries then pass 4.2's reader
-  rules as one index (its JSON at most 4 MiB, at most 10 000 posts, versions 1 to n, ids, hashes,
+  rules as one index (its JSON at most 1 MiB, at most 10 000 posts, versions 1 to n, ids, hashes,
   name and titles), or the read ends with the cause, as on GitHub. It then collects `text` for the
   versions of its batch (5.9) not kept yet and keeps, of the answers, the first whose SHA-256
   matches the entry; a pack answers only for its own writer key.
@@ -520,7 +526,7 @@ Realises: F-PUB-1, F-PUB-5, F-FOLLOW-4, F-FOLLOW-8
   `raw.githubusercontent.com` (4.2), the one host of the mod's network grant, by awaited
   `wasi:http/client.send`. A host outside the grant is refused by the host. A status other than 200
   for the index (`<writer>: status <n>`), a failed response (`<writer>: the read failed: <cause>`),
-  an index above 4 MiB (`<writer>: index.json is above 4 MiB`) or a reader
+  an index above 1 MiB (`<writer>: index.json is above 1 MiB`) or a reader
   rule of the index that fails ends the read with the cause; a 404 for the index reads `<writer>: no blog-based/index.json
   on branch <branch> (is the repository public and pushed?)`. A text that fails is skipped and named,
   as in 4.2. A writer's Pages host (`<owner>.github.io` or their own domain) is never reached: watane
@@ -540,7 +546,7 @@ Realises: F-FOLLOW-*
   `writers` once, and answers the writer; it reads nothing from the network. Until the first read,
   the writer's `name` is its address.
 - `refresh` awaits the index, validates it by 4.2's reader rules, then awaits each version it has
-  not kept, in index order. Each answer is read with a 4 MiB cap; a text whose hash differs is
+  not kept, in index order. Each answer is read with a 1 MiB cap; a text whose hash differs is
   skipped and named, and the read goes on. The call answers `progress` after all reads finish:
   `kept` counts newly kept versions, `remaining` counts versions still missing, and `error` names
   failed reads (at most 10 skipped versions, the rest counted) or is none. Every `error` kept for
@@ -558,7 +564,7 @@ Realises: F-FOLLOW-*
   survive cancellation. An interrupted read leaves no in-flight marker and the next request can
   retry missing versions. `posts.write` and every other call reach the logic through the page's `/call` or
   MCP, whose bodies are at most 1 MiB (host 4), so a writer saves texts below 1 MiB; readers still
-  accept texts up to 4 MiB (4.2). The page awaits the `refresh` promise; while pending it shows
+  accept texts up to 1 MiB (4.2). The page awaits the `refresh` promise; while pending it shows
   "Checking…", and on resolution re-reads writers. If the page closes, its local pending note
   ends with it; opening the page shows the kept data and another Check retries.
 - A kept version is never rewritten. When an index's `sha256` for a kept version differs from the
@@ -567,6 +573,8 @@ Realises: F-FOLLOW-*
 - A read that fails records the cause in `error` and changes nothing else (F-FOLLOW-8); a read that
   succeeds with nothing skipped clears it. `writers` lists each writer's kept posts from
   `writer/<k>` (F-FOLLOW-5), each with the kept title of its latest kept version.
+  Two simultaneous refreshes of one writer can both see a missing version and conflict in state;
+  one may report a failed call while the other keeps the version (review S335 R1.1).
 - `read` answers a kept version with its kept title (`writer/<k>/<id>/<n>/title`, the index's
   title when the text was first kept) and `changed`. A later index cannot retitle a kept version;
   there is no call that writes a followed post (F-FOLLOW-9).
@@ -590,13 +598,14 @@ no claim (S231, #33). The Check action says "No writers to check." with none fol
 or "Checking…" until its refresh promises settle; then "Could not check: …" (by address) for each writer
   with an `error`, whether its `refresh` or its read left it, or "Checked." (S231, #33; review S231
 F1.1: a writer whose `refresh` errs, such as a channel writer, does not end the others' check),
-and "<address>: the check could not start" for each writer whose `refresh` call the host rejected
-(review S231 P2.1).
+and "<address>: <cause>" for each writer whose `refresh` call answered `err` or the host rejected
+(review S231 P2.1; review S335 P1.4).
 A writer whose index lists many posts holds "Checking…" until its awaited refresh ends, so a hostile index
 can delay the note for the other writers; this is availability only (review S231 A1.2).
-A second Check click while the first click's refreshes still run starts the list of rejected
-refreshes again, so the note can come early or name a writer twice; this changes its wording only
-(review S231 r3, accepted risk).
+A second Check click while the first still runs is ignored. Kept posts appear as each `changed`
+event arrives while the note remains “Checking…” (review S335 P1.5). A failed `writers` read
+after a refresh that recorded a writer error can still leave the final note as “Checked.”
+(review S335 R1.2).
 
 ### 5.11 Delivering the files
 
@@ -708,7 +717,7 @@ named here gets the adversary):
 
 | Id | Boundary | Attacker | Holds it | Files |
 |---|---|---|---|---|
-| B1 | untrusted network content into state: what a GitHub repository (or GitHub) answers becomes kept versions only through 4.2's reader rules, the 4 MiB body cap, the SHA-256 of each text, and keep-first | a followed writer, anyone who can push to her repository, or GitHub | the awaited HTTP reader caps each body at 4 MiB; `refresh` writes nothing of an index that fails the rules; `keep` writes a version once; `state.commit` records accepted versions before another await; a kept `error` is capped at 300 characters, quotes no index text and holds no control, direction, separator or listed invisible character (not every Unicode Cf) (S231, #32), and `writers` caps and filters it again when it shows it (review S231 A1.1, R2.1) | `logic/src/follow.rs`, `logic/src/format.rs`, `logic/src/kv.rs` |
+| B1 | untrusted network content into state: what a GitHub repository (or GitHub) answers becomes kept versions only through 4.2's reader rules, the 1 MiB body cap, the SHA-256 of each text, and keep-first | a followed writer, anyone who can push to her repository, or GitHub | the awaited HTTP reader caps each body at 1 MiB; `refresh` writes nothing of an index that fails the rules; `keep` writes a version once; `state.commit` records accepted versions before another await; a kept `error` is capped at 300 characters, quotes no index text and holds no control, direction, separator or listed invisible character (not every Unicode Cf) (S231, #32), and `writers` caps and filters it again when it shows it (review S231 A1.1, R2.1) | `logic/src/follow.rs`, `logic/src/format.rs`, `logic/src/kv.rs` |
 | B2 | followed text, names and titles into the page: shown as text, never as HTML | the same | `textContent` only; a writer shown by address, the name apart as her claim | `ui/app.js`, `ui/index.html` |
 | B3 | what leaves the machine: `site` and `archive` hold only published versions (F-PUB-3); requests go only to `raw.githubusercontent.com` (the grant), at URLs built from a parsed address and ids and versions that passed 4.2's rules | a caller of the mod, a hostile index (ids and versions in URLs) | `collect` reads versions 1 to `published/<id>`; `raw_url` from a parsed `Repo`; the host refuses other hosts | `logic/src/publish.rs`, `logic/src/format.rs`, `logic/src/follow.rs`, `mod.toml`, `wit/world.wit` |
 | B4 | the steps run on the writer's machine with her rights: they write only `blog-based/` files that pass both checks, and nothing else | a changed archive between `site` and the fetch, or a hostile build's archive | the listing, path and `SHA256SUMS` checks of 5.11, and no link or path of another kind where step 2 writes, before any write; scripts quoted for any shell | `logic/src/publish.rs`, `logic/src/codec.rs`, `tests/delivery/` |
@@ -765,14 +774,15 @@ Not protected:
 - the archive's SHA-256 comes from the same mod (`site`): the first check proves transport
   integrity and that no publish came in between, not that the archive is authentic (review S219
   R3.2).
-- a post pack, or a GitHub repository, can answer much or slowly; the read then fails within the
-  fuel and time limits and keeps what was kept.
+- a post pack, or a GitHub repository, can answer much or slowly; the 1 MiB body cap bounds
+  bytes, but a slow read may delay Check and the next writer. The rc.5 HTTP path has no
+  explicit per-read timeout; cancellation or the host's call limits may end it (review S335 R1.3).
 - GitHub Pages renders a published text that starts with front matter (`---`): people who read it on
   Pages see it rendered; followers read the raw bytes (4.2, #17 P4.5).
 - a cancelled or interrupted read can leave already committed versions, and a later `refresh`
   retries the missing ones. It leaves no body chunks or read marker in state.
 - a followed writer, or a pack claiming one, can fill the follower's 256 MiB `quota_bytes` (host
-  6.2) with about 64 versions of 4 MiB. After that, the follower's own `posts.write` fails, and there
+  6.2) with about 256 versions of 1 MiB. After that, the follower's own `posts.write` fails, and there
   is no unfollow (FUNCTIONAL Later). This needs a writer the follower chose to follow; its fix
   (unfollow, a per-writer cap) is Later work.
 - a follower's reads tell GitHub which writers the follower follows, and when.
@@ -799,7 +809,7 @@ Realises: – (sections 3 to 5)
 | A post pack carries its texts as ASCII Rust string data (`escape_default`) in `logic/src/site.rs`, published with `--no-source` | watane-dev builds only `wit/**`, `logic/Cargo.toml` and `logic/src/**/*.rs` (dev 6.3); ASCII cannot be renormalised on its way to disk | medium: a data file in packages would be a watane change (dev 6.3, pkg 6.1) |
 | The files reach disk as one base64 ustar archive with `SHA256SUMS`, by commands, never through an agent's context or a clipboard; `site` answers only the steps and the archive's SHA-256 | MCP results are truncated, an agent can rewrite text, a clipboard can change line ends; a mismatched text is skipped by followers for good (review S219 F2.1) | low: the delivery is not part of the published format |
 | One cap C on `archive`'s answer in bytes, for both backends: 12 MiB, measured by S222 (5.11) | `site` runs in 64 MiB of memory and within the fuel and time limits (host 6.2), and escaping grows a channel's texts | low |
-| The writer refuses what readers refuse (a text or index above 4 MiB, more than 10 000 posts) | a published version that readers refuse is never seen, and the format is public from the first pack | high: part of the format |
+| The writer refuses what readers refuse (a text or index above 1 MiB, more than 10 000 posts) | a published version that readers refuse is never seen, and the format is public from the first pack | high: part of the format |
 | `published.index` takes the writer key, and `writers` lists the packs' keys | one refresh then holds one writer's entries, not every installed pack's whole index within one call's memory and fuel | high: the collect is public once packs export it |
 | A kept version keeps the index's title of its first keep | a later index cannot retitle a version whose hash, and so `changed`, stays the same | low |
 | Followed names and titles use watane's text rules (dist 4.1) | the follower's page shows text another person wrote; one rule with watane's own | low |

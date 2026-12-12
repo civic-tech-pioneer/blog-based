@@ -18,11 +18,11 @@ const state = { id: null, title: '', latest: 0, viewing: null, editing: true, ba
 const fail = (error) => { alertLine.textContent = (error && error.message) || String(error); };
 const clear = () => { alertLine.textContent = ''; };
 // Calls a function; resolves with the value, shows an err reply or a rejection in the alert line and resolves null.
-const call = (fn, args) => watane.call(fn, args === undefined ? null : args).then((reply) => {
-  if (reply && typeof reply === 'object' && 'err' in reply) { fail({ message: String(reply.err) }); return null; }
+const call = (fn, args, onError) => watane.call(fn, args === undefined ? null : args).then((reply) => {
+  if (reply && typeof reply === 'object' && 'err' in reply) { const message = String(reply.err); fail({ message }); if (onError) onError(message); return null; }
   if (reply && typeof reply === 'object' && 'ok' in reply) return reply.ok;
   return reply;
-}, (error) => { fail(error); return null; });
+}, (error) => { fail(error); if (onError) onError((error && error.message) || String(error)); return null; });
 
 const readOnly = () => !state.editing;
 const dirty = () => !readOnly() && textBox.value !== state.base;
@@ -369,7 +369,7 @@ $('check').addEventListener('click', async () => {
   note.textContent = 'Checking… new posts show as they arrive.';
   checkFailed = [];
   for (const writer of list) {
-    if (await call('following.refresh', { writer: writer.id }) === null) checkFailed.push(writer.address + ': the check could not start');
+    await call('following.refresh', { writer: writer.id }, (message) => checkFailed.push(byAddress(writer, message)));
     await readWriters();
   }
   const done = await readWriters() || [];
