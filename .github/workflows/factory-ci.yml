@@ -26,7 +26,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  WATANE_TAG: v0.1.1
+  WATANE_TAG: v0.1.5-rc.5
 
 jobs:
   gate:
@@ -49,7 +49,7 @@ jobs:
         if: hashFiles('wit/world.wit') != ''
         timeout-minutes: 20
         run: |
-          rustup target add wasm32-wasip2
+          rustup target add wasm32-wasip3
           if [ "${{ steps.cache.outputs.cache-hit }}" != true ]; then
             cargo install --locked --root ~/watane --git https://github.com/civic-tech-pioneer/watane --tag "$WATANE_TAG" watane-dev watane-host
             # The crate allowlist (doctor's env.allowlist): run the fix that doctor gives, once.

@@ -49,9 +49,10 @@ store persistent values through watane::host::state.
 
 Only these direct crates and versions are available:
 - serde 1.0.229
-- serde_json 1.0.154
+- serde_json 1.0.157
 - wit-bindgen 0.63.0
 
+The logic uses `wit-bindgen`'s `async-spawn` feature for awaited HTTP on `wasm32-wasip3`.
 No build script, procedural macro, .cargo/ or rust-toolchain file in the mod.
 Keep `[workspace]` empty and `[lib] crate-type = ["cdylib"]`.
 
