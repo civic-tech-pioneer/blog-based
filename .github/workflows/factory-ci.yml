@@ -27,6 +27,7 @@ concurrency:
 
 env:
   WATANE_TAG: v0.1.5-rc.5
+  WATANE_LINUX_SHA256: b1dbbe0adcd46dfad991ea71f5640f6ab5eab0f100ac416b0ff3dd3d8578a389
 
 jobs:
   gate:
@@ -36,8 +37,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: cloud setup pin guard
-        run: sh tests/cloud-setup.sh
       - name: watane and watane-dev, cached
         id: cache
         if: hashFiles('wit/world.wit') != ''

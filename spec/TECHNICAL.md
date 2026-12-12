@@ -718,7 +718,7 @@ named here gets the adversary):
 | Id | Boundary | Attacker | Holds it | Files |
 |---|---|---|---|---|
 | B1 | untrusted network content into state: what a GitHub repository (or GitHub) answers becomes kept versions only through 4.2's reader rules, the 1 MiB body cap, the SHA-256 of each text, and keep-first | a followed writer, anyone who can push to her repository, or GitHub | the awaited HTTP reader caps each body at 1 MiB; `refresh` writes nothing of an index that fails the rules; `keep` writes a version once; `state.commit` records accepted versions before another await; a kept `error` is capped at 300 characters, quotes no index text and holds no control, direction, separator or listed invisible character (not every Unicode Cf) (S231, #32), and `writers` caps and filters it again when it shows it (review S231 A1.1, R2.1) | `logic/src/follow.rs`, `logic/src/format.rs`, `logic/src/kv.rs` |
-| B2 | followed text, names and titles into the page: shown as text, never as HTML | the same | `textContent` only; a writer shown by address, the name apart as her claim | `ui/app.js`, `ui/index.html` |
+| B2 | followed text, names and titles into the page: shown as text, never as HTML | the same | `textContent` only; a writer shown by address, the name apart as her claim; shown error text is capped at 300 characters per item with control, format and separator characters removed (review S335 P2.6) | `ui/app.js`, `ui/index.html` |
 | B3 | what leaves the machine: `site` and `archive` hold only published versions (F-PUB-3); requests go only to `raw.githubusercontent.com` (the grant), at URLs built from a parsed address and ids and versions that passed 4.2's rules | a caller of the mod, a hostile index (ids and versions in URLs) | `collect` reads versions 1 to `published/<id>`; `raw_url` from a parsed `Repo`; the host refuses other hosts | `logic/src/publish.rs`, `logic/src/format.rs`, `logic/src/follow.rs`, `mod.toml`, `wit/world.wit` |
 | B4 | the steps run on the writer's machine with her rights: they write only `blog-based/` files that pass both checks, and nothing else | a changed archive between `site` and the fetch, or a hostile build's archive | the listing, path and `SHA256SUMS` checks of 5.11, and no link or path of another kind where step 2 writes, before any write; scripts quoted for any shell | `logic/src/publish.rs`, `logic/src/codec.rs`, `tests/delivery/` |
 
@@ -785,9 +785,10 @@ Not protected:
   6.2) with about 256 versions of 1 MiB. After that, the follower's own `posts.write` fails, and there
   is no unfollow (FUNCTIONAL Later). This needs a writer the follower chose to follow; its fix
   (unfollow, a per-writer cap) is Later work.
-- R2.1: after many index generations, one followed writer's state value (`posts` and `changed`
+- after many index generations, one followed writer's state value (`posts` and `changed`
   never shrink) can exceed the host's 4 MiB `value_bytes` limit. Every refresh of that writer then
-  traps. Only a writer the follower chose can cause this; unfollow or a per-writer cap is Later work.
+  traps. Only a writer the follower chose can cause this; unfollow or a per-writer cap is Later work
+  (review S335 R2.1).
 - a follower's reads tell GitHub which writers the follower follows, and when.
 
 ## 7. Decisions

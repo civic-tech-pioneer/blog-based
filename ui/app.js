@@ -338,14 +338,14 @@ function renderWriters(list) {
     ul.appendChild(li);
   }
 }
-// Named by the address, never the claimed name (#29); most errors already start with it.
 const safeError = (error) => {
   const clean = Array.from(String(error)).filter((c) => !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(c));
   return clean.length > 300 ? clean.slice(0, 299).join('') + '…' : clean.join('');
 };
+// Named by the address, never the claimed name (#29); most errors already start with it.
 const byAddress = (writer, error) => {
   const message = safeError(error);
-  return message.startsWith(writer.address) ? message : writer.address + ': ' + message;
+  return safeError(message.startsWith(writer.address) ? message : writer.address + ': ' + message);
 };
 
 const readWriters = () => {
@@ -381,7 +381,9 @@ $('check').addEventListener('click', async () => {
   }
   const done = await readWriters() || [];
   const problems = done.filter((w) => w.error).map((w) => byAddress(w, w.error)).concat(checkFailed);
-  note.textContent = problems.length ? 'Could not check: ' + safeError(problems.join('; ')) : 'Checked.';
+  const shown = problems.slice(0, 3);
+  const more = problems.length > shown.length ? '; and ' + (problems.length - shown.length) + ' more' : '';
+  note.textContent = problems.length ? 'Could not check: ' + shown.join('; ') + more : 'Checked.';
   checking = false;
 });
 

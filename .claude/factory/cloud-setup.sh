@@ -1,17 +1,62 @@
 #!/bin/sh
-# .claude/factory/cloud-setup.sh: SessionStart hook (.claude/settings.json). Readies a cloud
-# container for a mod's gate: the Wasm target and watane-dev at the version the project's CI pins
-# (.github/workflows/factory-ci.yml, WATANE_TAG), so a cloud session tests what CI tests.
-# Does nothing on the Mac, or in a project with no mod code yet.
+# SessionStart hook: use CI's release pin for a working watane-dev and watane on Linux.
+# The release includes the crate allowlist; doctor verifies the complete gate toolchain.
+set -u
 [ "${CLAUDE_CODE_REMOTE:-}" = true ] || [ -n "${CODEX_ENVIRONMENT_ID:-}" ] || exit 0
-cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
+cd "${CLAUDE_PROJECT_DIR:-.}" || { echo "cloud-setup: cannot enter project" >&2; exit 1; }
 [ -f wit/world.wit ] || exit 0
-export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
-rustup target add wasm32-wasip2 wasm32-wasip3 >/dev/null 2>&1 || exit 1
 CI=.github/workflows/factory-ci.yml
 TAG=$(sed -n 's/^ *WATANE_TAG: *\(v[0-9A-Za-z.-]*\).*/\1/p' "$CI" | head -1)
-[ -n "$TAG" ] || { echo "cloud-setup: no WATANE_TAG in $CI" >&2; exit 1; }
+SHA=$(sed -n 's/^ *WATANE_LINUX_SHA256: *\([0-9a-f]*\).*/\1/p' "$CI" | head -1)
+[ -n "$TAG" ] && printf '%s\n' "$SHA" | grep -Eq '^[0-9a-f]{64}$' || {
+  echo "cloud-setup: missing WATANE_TAG or WATANE_LINUX_SHA256 in $CI" >&2; exit 1;
+}
 VERSION=${TAG#v}
-watane-dev --version 2>/dev/null | grep -q " $VERSION\$" && exit 0
-cargo install --locked --force --git https://github.com/civic-tech-pioneer/watane --tag "$TAG" watane-dev || exit 1
-watane-dev --version | grep -q " $VERSION\$"
+[ "$(uname -s)-$(uname -m)" = Linux-x86_64 ] || {
+  echo "cloud-setup: no pinned release archive for $(uname -s)-$(uname -m)" >&2; exit 1;
+}
+if ! rustup target add wasm32-wasip2 wasm32-wasip3; then
+  echo "cloud-setup: updating stable Rust for wasm32-wasip3" >&2
+  rustup update stable || { echo "cloud-setup: rustup update stable failed" >&2; exit 1; }
+  rustup default stable || { echo "cloud-setup: cannot select updated stable Rust" >&2; exit 1; }
+  rustup target add wasm32-wasip2 wasm32-wasip3 || {
+    echo "cloud-setup: Wasm targets are unavailable after updating stable Rust" >&2; exit 1;
+  }
+fi
+BIN=${CARGO_HOME:-$HOME/.cargo}/bin
+ROOT=$HOME/.local/watane
+ARCH=watane-$VERSION-x86_64-unknown-linux-gnu
+DEST=$ROOT/$ARCH-$SHA
+mkdir -p "$BIN" "$ROOT" || { echo "cloud-setup: cannot create install directories" >&2; exit 1; }
+if [ ! -x "$DEST/bin/watane-dev" ]; then
+  TMP=$(mktemp -d) || { echo "cloud-setup: cannot create download directory" >&2; exit 1; }
+  trap 'rm -rf "$TMP"' EXIT
+  URL=https://github.com/civic-tech-pioneer/watane/releases/download/$TAG/$ARCH.tar.gz
+  curl -fLsS --retry 2 -o "$TMP/$ARCH.tar.gz" "$URL" || {
+    echo "cloud-setup: could not download $URL" >&2; exit 1;
+  }
+  (cd "$TMP" && printf '%s  %s\n' "$SHA" "$ARCH.tar.gz" | sha256sum -c -) || {
+    echo "cloud-setup: release archive checksum failed" >&2; exit 1;
+  }
+  tar xzf "$TMP/$ARCH.tar.gz" -C "$TMP" || {
+    echo "cloud-setup: could not extract release archive" >&2; exit 1;
+  }
+  [ -x "$TMP/$ARCH/bin/watane-dev" ] && [ -x "$TMP/$ARCH/bin/watane" ] || {
+    echo "cloud-setup: release archive lacks watane-dev or watane" >&2; exit 1;
+  }
+  mv "$TMP/$ARCH" "$DEST" || { echo "cloud-setup: cannot install release archive" >&2; exit 1; }
+fi
+for tool in "$DEST"/bin/*; do
+  ln -sf "$tool" "$BIN/" || { echo "cloud-setup: cannot link $tool" >&2; exit 1; }
+done
+export PATH="$BIN:$PATH"
+FOUND=$(watane-dev --version 2>&1) || { echo "cloud-setup: watane-dev cannot start: $FOUND" >&2; exit 1; }
+[ "$FOUND" = "watane-dev $VERSION" ] || {
+  echo "cloud-setup: expected watane-dev $VERSION, got $FOUND" >&2; exit 1;
+}
+DOCTOR=$(watane-dev doctor --json 2>&1) || {
+  echo "cloud-setup: watane-dev doctor failed: $DOCTOR" >&2; exit 1;
+}
+printf '%s\n' "$DOCTOR" | python3 -c 'import json,sys; sys.exit(0 if json.load(sys.stdin)["ok"] else 1)' || {
+  echo "cloud-setup: watane-dev doctor is not ok: $DOCTOR" >&2; exit 1;
+}

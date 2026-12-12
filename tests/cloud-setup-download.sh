@@ -1,0 +1,46 @@
+#!/bin/sh
+# A tiny release fixture exercises archive download, checksum, extraction and doctor.
+set -eu
+root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/project/.github/workflows" "$tmp/project/wit" "$tmp/bin" "$tmp/cargo/bin" "$tmp/release"
+cp "$root/.github/workflows/factory-ci.yml" "$tmp/project/.github/workflows/"
+touch "$tmp/project/wit/world.wit"
+tag=$(sed -n 's/^ *WATANE_TAG: *\(v[0-9A-Za-z.-]*\).*/\1/p' "$tmp/project/.github/workflows/factory-ci.yml" | head -1)
+arch=watane-${tag#v}-x86_64-unknown-linux-gnu
+mkdir -p "$tmp/release/$arch/bin" "$tmp/release/$arch/share/watane-dev/vendor"
+printf '#!/bin/sh\nexit 0\n' > "$tmp/release/$arch/bin/watane"
+cat > "$tmp/release/$arch/bin/watane-dev" <<'EOF'
+#!/bin/sh
+case "$*" in
+  --version) echo "watane-dev ${EXPECTED_TAG#v}" ;;
+  'doctor --json') [ -x "$CARGO_HOME/bin/watane" ] && echo '{"ok":true}' || { echo '{"ok":false}'; exit 1; } ;;
+esac
+EOF
+chmod +x "$tmp/release/$arch/bin/"*
+tar czf "$tmp/release.tar.gz" -C "$tmp/release" "$arch"
+sha=$(sha256sum "$tmp/release.tar.gz" | cut -d' ' -f1)
+sed -i "s/^  WATANE_LINUX_SHA256: .*/  WATANE_LINUX_SHA256: $sha/" "$tmp/project/.github/workflows/factory-ci.yml"
+printf '#!/bin/sh\nexit 0\n' > "$tmp/bin/rustup"
+cat > "$tmp/bin/curl" <<'EOF'
+#!/bin/sh
+while [ "$#" -gt 0 ]; do
+  if [ "$1" = -o ]; then shift; out=$1; fi
+  shift
+done
+cp "$FAKE_ARCHIVE" "$out"
+EOF
+chmod +x "$tmp/bin/"*
+run_setup() {
+  HOME="$1" CARGO_HOME="$2" PATH="$tmp/bin:$PATH" EXPECTED_TAG="$tag" FAKE_ARCHIVE="$3" \
+    CODEX_ENVIRONMENT_ID=test CLAUDE_PROJECT_DIR="$tmp/project" sh "$root/.claude/factory/cloud-setup.sh"
+}
+run_setup "$tmp/home" "$tmp/cargo" "$tmp/release.tar.gz" >"$tmp/out" 2>"$tmp/err"
+[ -L "$tmp/cargo/bin/watane" ] && [ -L "$tmp/cargo/bin/watane-dev" ]
+printf x >> "$tmp/release.tar.gz"
+if run_setup "$tmp/bad-home" "$tmp/bad-cargo" "$tmp/release.tar.gz" >"$tmp/out" 2>"$tmp/err"; then
+  echo 'FAIL accepted a release archive with the wrong checksum'; exit 1
+fi
+grep -q 'release archive checksum failed' "$tmp/err"
+[ ! -e "$tmp/bad-cargo/bin/watane-dev" ]
