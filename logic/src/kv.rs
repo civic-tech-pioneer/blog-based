@@ -164,10 +164,12 @@ pub(crate) mod imp {
         let response = REPLIES
             .with(|r| r.borrow().get(url).cloned())
             .unwrap_or(Ok((404, vec![])));
-        match response {
-            Ok((_, ref body)) if body.len() > super::MAX_BYTES => Err("above 1 MiB".into()),
-            other => other,
+        let (status, body) = response?;
+        let mut bytes = Vec::new();
+        for chunk in body.chunks(64 * 1024) {
+            super::append_capped(&mut bytes, chunk)?;
         }
+        Ok((status, bytes))
     }
     pub fn reset() {
         STATE.with(|s| s.borrow_mut().clear());

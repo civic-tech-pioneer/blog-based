@@ -46,5 +46,12 @@ run('regress_S461_page_safety', async (p) => {
   if (note.includes('\u202e') || note.includes('\n') || note.includes('z'.repeat(301)) || note.length > 318) failures.push('refresh rejection was not filtered and capped');
   const alert = await p.locator('#error').textContent();
   if (alert.includes('\u202e') || alert.includes('\n') || alert.includes('z'.repeat(301))) failures.push('refresh rejection escaped into the alert line');
+  await p.evaluate(() => {
+    window.__writers[0].error = 'a'.repeat(500);
+    window.__writers[1].error = 'second writer failed';
+  });
+  await p.click('#check');
+  await p.waitForFunction(() => document.querySelector('#check-note').textContent.includes('github:b/two@main'));
+  if (!(await p.locator('#check-note').textContent()).includes('second writer failed')) failures.push('first long error hid the second writer');
   return failures;
 });
