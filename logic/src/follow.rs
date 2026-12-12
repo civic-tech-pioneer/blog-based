@@ -501,6 +501,26 @@ mod tests {
     }
 
     #[test]
+    fn ac1_index_committed_before_first_text_await() {
+        follow();
+        let mut old = state(1);
+        old.error = Some("old read failed".into());
+        put_json(&key(1), &old);
+        reply(&url("index.json"), Ok((200, index(&["one"]))));
+        crate::kv::imp::hold(&url("posts/p1/1.txt"));
+        let mut future = Box::pin(<Mod as Following>::refresh(ALICE.into()));
+        let mut cx = Context::from_waker(Waker::noop());
+        assert!(matches!(future.as_mut().poll(&mut cx), Poll::Pending));
+        crate::kv::imp::STATE.with(|s| {
+            let committed = s.borrow();
+            assert!(committed.contains_key("writer/1/index")); // F-FOLLOW-4, F-KEEP-1
+            let w: WriterState = serde_json::from_slice(&committed["writer/1"]).unwrap();
+            assert_eq!(w.error, None);
+        });
+        drop(future);
+    }
+
+    #[test]
     fn interrupted_read_keeps_commits_and_retry() {
         follow();
         let mut old = state(1);
@@ -512,6 +532,10 @@ mod tests {
         let mut future = Box::pin(<Mod as Following>::refresh(ALICE.into()));
         let mut cx = Context::from_waker(Waker::noop());
         assert!(matches!(future.as_mut().poll(&mut cx), Poll::Pending));
+        assert!(
+            crate::kv::imp::STATE.with(|s| s.borrow().contains_key("writer/1/index")),
+            "accepted index must be committed before a text read can wait"
+        ); // F-FOLLOW-4, F-KEEP-1
         assert_eq!(kv::get("writer/1/p1/1").as_deref(), Some(b"one".as_slice()));
         assert!(kv::get("writer/1/index").is_some());
         assert_eq!(

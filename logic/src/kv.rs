@@ -2,7 +2,14 @@
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-pub(crate) const MAX_BYTES: usize = 1 * 1024 * 1024;
+pub(crate) use crate::format::MAX_BYTES;
+fn append_capped(bytes: &mut Vec<u8>, chunk: &[u8]) -> Result<(), String> {
+    bytes.extend_from_slice(chunk);
+    if bytes.len() > MAX_BYTES {
+        return Err("above 1 MiB".into());
+    }
+    Ok(())
+}
 pub(crate) struct Transaction;
 pub(crate) fn transaction() -> Transaction {
     #[cfg(test)]
@@ -79,10 +86,7 @@ mod imp {
         loop {
             let capacity = (MAX_BYTES + 1 - bytes.len()).min(64 * 1024);
             let (result, chunk) = body.read(Vec::with_capacity(capacity)).await;
-            bytes.extend_from_slice(&chunk);
-            if bytes.len() > MAX_BYTES {
-                return Err("above 1 MiB".into());
-            }
+            super::append_capped(&mut bytes, &chunk)?;
             match result {
                 StreamResult::Complete(_) => {}
                 StreamResult::Dropped => break,
@@ -206,6 +210,13 @@ mod boundary_tests {
         assert_eq!(poll_now(imp::http_get(url)).unwrap().1.len(), MAX_BYTES);
         imp::reply(url, Ok((200, vec![b'x'; MAX_BYTES + 1])));
         assert_eq!(poll_now(imp::http_get(url)).unwrap_err(), "above 1 MiB");
+    }
+    #[test]
+    fn ac2_production_chunk_cap_at_boundary() {
+        let mut bytes = vec![b'x'; MAX_BYTES - 1];
+        append_capped(&mut bytes, b"y").unwrap();
+        assert_eq!(bytes.len(), MAX_BYTES); // F-FOLLOW-8
+        assert_eq!(append_capped(&mut bytes, b"z"), Err("above 1 MiB".into())); // F-FOLLOW-8
     }
     fn poll_now<T>(f: impl std::future::Future<Output = T>) -> T {
         use std::task::{Context, Poll, Waker};
