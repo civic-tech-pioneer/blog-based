@@ -1,4 +1,4 @@
-package mods:blog-based@0.2.0;
+package mods:blog-based@0.3.0;
 
 interface posts {
   /// A post as listed: its id, and the title and number of its latest version.
@@ -54,10 +54,9 @@ interface publish {
 interface following {
   use posts.{summary, post};
   /// `id` is the writer id; `waiting`: a channel writer with nothing kept; `error`: why the last
-  /// read of the backend failed, none after a read that succeeded; `reading`: a read started by
-  /// `refresh` has not ended yet.
+  /// read of the backend failed, none after a read that succeeded.
   record writer { id: string, address: string, name: string, posts: list<summary>,
-                  waiting: bool, reading: bool, error: option<string> }
+                  waiting: bool, error: option<string> }
   /// A kept version; `changed`: the backend's index has since given another SHA-256 for it.
   record followed { post: post, changed: bool }
   /// `kept`: versions kept by this call; `remaining`: versions known and not kept yet;
@@ -66,8 +65,8 @@ interface following {
 
   follow: func(address: string) -> result<writer, string>;
   writers: func() -> list<writer>;
-  /// Starts reading the writer's backend; the read goes on after the call answers (5.9).
-  refresh: func(writer: string) -> result<progress, string>;
+  /// Reads the writer's backend; answers after the read ends (5.9).
+  refresh: async func(writer: string) -> result<progress, string>;
   read: func(writer: string, id: string, version: option<u32>) -> result<followed, string>;
 }
 
@@ -82,13 +81,10 @@ interface published {
 }
 
 world blog-based {
-  import watane:host/state@0.1.0;
-  import watane:host/https-stream@0.1.0;
-  import watane:host/streams@0.1.0;
-  import watane:host/host-info@0.1.0;
-  import published;
+  import watane:host/state@0.2.0;
+  import wasi:http/client@0.3.0;
+  import wasi:http/types@0.3.0;
   export posts;
   export publish;
   export following;
-  export watane:host/stream-sink@0.1.0;
 }
