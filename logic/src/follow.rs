@@ -1,11 +1,11 @@
 //! Following writers through awaited, capped HTTPS reads (TECHNICAL 4.1, 5.8, 5.9).
 //! Boundary B1: validate the index and each text before keeping it; never replace a kept text.
+use crate::Mod;
 use crate::codec::sha256_hex;
 use crate::exports::mods::blog_based::following::{Followed, Guest, Progress, Writer as WitWriter};
 use crate::exports::mods::blog_based::posts::{Post, Summary};
 use crate::format::{self, Index, Writer};
 use crate::kv::{self, get_json, put_json};
-use crate::Mod;
 use serde::{Deserialize, Serialize};
 
 const NAMED: usize = 10;
@@ -38,7 +38,14 @@ impl Guest for Mod {
                 all.push(id.clone());
                 put_json("writers", &all);
                 let a = writer.address();
-                put_json(&key(all.len()), &WriterState { name: a.clone(), address: a, ..Default::default() });
+                put_json(
+                    &key(all.len()),
+                    &WriterState {
+                        name: a.clone(),
+                        address: a,
+                        ..Default::default()
+                    },
+                );
                 all.len()
             }
         };
@@ -46,7 +53,11 @@ impl Guest for Mod {
     }
 
     fn writers() -> Vec<WitWriter> {
-        writer_ids().iter().enumerate().map(|(i, id)| wit_writer(i + 1, id)).collect()
+        writer_ids()
+            .iter()
+            .enumerate()
+            .map(|(i, id)| wit_writer(i + 1, id))
+            .collect()
     }
 
     async fn refresh(writer: String) -> Result<Progress, String> {
@@ -57,15 +68,24 @@ impl Guest for Mod {
             _ => {
                 w.error = Some(capped(CHANNEL_LATER.into()));
                 put_json(&key(k), &w);
-                return Ok(Progress { kept: 0, remaining: 0, error: w.error });
+                return Ok(Progress {
+                    kept: 0,
+                    remaining: 0,
+                    error: w.error,
+                });
             }
         };
         let index_url = format::raw_url(&repo, "index.json");
         let index = match kv::http_get(&index_url).await {
-            Ok((404, _)) => Err(format!("{}: no blog-based/index.json on branch {} (is the repository public and pushed?)", w.address, repo.branch)),
+            Ok((404, _)) => Err(format!(
+                "{}: no blog-based/index.json on branch {} (is the repository public and pushed?)",
+                w.address, repo.branch
+            )),
             Ok((200, body)) => format::read_index(&w.address, &body),
             Ok((status, _)) => Err(format!("{}: status {status}", w.address)),
-            Err(e) if e == "above 4 MiB" => Err(format!("{}: index.json is above 4 MiB", w.address)),
+            Err(e) if e == "above 4 MiB" => {
+                Err(format!("{}: index.json is above 4 MiB", w.address))
+            }
             Err(e) => Err(format!("{}: {e}", w.address)),
         };
         let index = match index {
@@ -73,7 +93,11 @@ impl Guest for Mod {
             Err(e) => {
                 w.error = Some(capped(e));
                 put_json(&key(k), &w);
-                return Ok(Progress { kept: 0, remaining: remaining(k), error: w.error });
+                return Ok(Progress {
+                    kept: 0,
+                    remaining: remaining(k),
+                    error: w.error,
+                });
             }
         };
         w.name = index.name.clone();
@@ -84,10 +108,14 @@ impl Guest for Mod {
                 match kv::get(&format!("{base}/sha256")) {
                     Some(kept) if kept != v.sha256.as_bytes() => {
                         let c = (p.id.clone(), v.version);
-                        if !w.changed.contains(&c) { w.changed.push(c); }
+                        if !w.changed.contains(&c) {
+                            w.changed.push(c);
+                        }
                     }
-                    Some(_) => {},
-                    None => wanted.push((p.id.clone(), v.version, v.sha256.clone(), v.title.clone())),
+                    Some(_) => {}
+                    None => {
+                        wanted.push((p.id.clone(), v.version, v.sha256.clone(), v.title.clone()))
+                    }
                 }
             }
         }
@@ -102,8 +130,12 @@ impl Guest for Mod {
         for (id, version, hash, title) in wanted {
             let url = format::raw_url(&repo, &format!("posts/{id}/{version}.txt"));
             let result = match kv::http_get(&url).await {
-                Ok((200, body)) if sha256_hex(&body) != hash => Err("does not match its index".to_string()),
-                Ok((200, body)) => String::from_utf8(body).map_err(|_| "is not UTF-8 text".to_string()),
+                Ok((200, body)) if sha256_hex(&body) != hash => {
+                    Err("does not match its index".to_string())
+                }
+                Ok((200, body)) => {
+                    String::from_utf8(body).map_err(|_| "is not UTF-8 text".to_string())
+                }
                 Ok((status, _)) => Err(format!("status {status}")),
                 Err(e) => Err(e),
             };
@@ -120,20 +152,34 @@ impl Guest for Mod {
         w = state(k);
         w.error = skipped_error(&w.address, &skipped).map(capped);
         put_json(&key(k), &w);
-        Ok(Progress { kept, remaining: remaining(k), error: w.error })
+        Ok(Progress {
+            kept,
+            remaining: remaining(k),
+            error: w.error,
+        })
     }
 
     fn read(writer: String, id: String, version: Option<u32>) -> Result<Followed, String> {
         let k = find(&writer)?;
         let w = state(k);
-        let post = w.posts.iter().find(|p| p.id == id).ok_or_else(|| format!("{writer} has no post {id}"))?;
+        let post = w
+            .posts
+            .iter()
+            .find(|p| p.id == id)
+            .ok_or_else(|| format!("{writer} has no post {id}"))?;
         let n = version.unwrap_or(post.latest);
         let text = kv::get(&format!("{}/{id}/{n}", key(k)))
             .and_then(|b| String::from_utf8(b).ok())
             .ok_or_else(|| format!("{writer}'s post {id} has no version {n}"))?;
         let title: String = get_json(&format!("{}/{id}/{n}/title", key(k))).unwrap_or_default();
         Ok(Followed {
-            post: Post { id: id.clone(), version: n, latest: post.latest, title, text },
+            post: Post {
+                id: id.clone(),
+                version: n,
+                latest: post.latest,
+                title,
+                text,
+            },
             changed: w.changed.contains(&(id, n)),
         })
     }
@@ -141,15 +187,24 @@ impl Guest for Mod {
 
 fn keep(k: usize, id: &str, version: u32, hash: &str, title: &str, text: &str) -> bool {
     let base = format!("{}/{id}/{version}", key(k));
-    if kv::get(&base).is_some() { return false; }
+    if kv::get(&base).is_some() {
+        return false;
+    }
     kv::put(&base, text.as_bytes());
     kv::put(&format!("{base}/sha256"), hash.as_bytes());
     put_json(&format!("{base}/title"), &title);
     let mut w = state(k);
     match w.posts.iter_mut().find(|p| p.id == id) {
-        Some(p) if p.latest >= version => {},
-        Some(p) => { p.latest = version; p.title = title.into(); },
-        None => w.posts.push(KeptPost { id: id.into(), latest: version, title: title.into() }),
+        Some(p) if p.latest >= version => {}
+        Some(p) => {
+            p.latest = version;
+            p.title = title.into();
+        }
+        None => w.posts.push(KeptPost {
+            id: id.into(),
+            latest: version,
+            title: title.into(),
+        }),
     }
     put_json(&key(k), &w);
     true
@@ -164,60 +219,121 @@ fn capped(e: String) -> String {
     }
 }
 fn skipped_error(address: &str, skipped: &[String]) -> Option<String> {
-    if skipped.is_empty() { return None; }
-    let mut e = format!("{address}: {}", skipped.iter().take(NAMED).cloned().collect::<Vec<_>>().join("; "));
-    if skipped.len() > NAMED { e.push_str(&format!("; and {} more", skipped.len() - NAMED)); }
+    if skipped.is_empty() {
+        return None;
+    }
+    let mut e = format!(
+        "{address}: {}",
+        skipped
+            .iter()
+            .take(NAMED)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join("; ")
+    );
+    if skipped.len() > NAMED {
+        e.push_str(&format!("; and {} more", skipped.len() - NAMED));
+    }
     Some(e)
 }
 fn remaining(k: usize) -> u32 {
-    let Some(index) = kv::get(&index_key(k)).and_then(|b| serde_json::from_slice::<Index>(&b).ok()) else { return 0; };
-    index.posts.iter().flat_map(|p| p.versions.iter().map(move |v| (p, v)))
-        .filter(|(p, v)| kv::get(&format!("{}/{}/{}", key(k), p.id, v.version)).is_none()).count() as u32
+    let Some(index) = kv::get(&index_key(k)).and_then(|b| serde_json::from_slice::<Index>(&b).ok())
+    else {
+        return 0;
+    };
+    index
+        .posts
+        .iter()
+        .flat_map(|p| p.versions.iter().map(move |v| (p, v)))
+        .filter(|(p, v)| kv::get(&format!("{}/{}/{}", key(k), p.id, v.version)).is_none())
+        .count() as u32
 }
-fn writer_ids() -> Vec<String> { get_json("writers").unwrap_or_default() }
+fn writer_ids() -> Vec<String> {
+    get_json("writers").unwrap_or_default()
+}
 fn find(writer: &str) -> Result<usize, String> {
-    writer_ids().iter().position(|w| w == writer).map(|i| i + 1).ok_or_else(|| format!("not following {writer}"))
+    writer_ids()
+        .iter()
+        .position(|w| w == writer)
+        .map(|i| i + 1)
+        .ok_or_else(|| format!("not following {writer}"))
 }
-fn state(k: usize) -> WriterState { get_json(&key(k)).unwrap_or_default() }
+fn state(k: usize) -> WriterState {
+    get_json(&key(k)).unwrap_or_default()
+}
 fn wit_writer(k: usize, id: &str) -> WitWriter {
     let w = state(k);
     WitWriter {
         id: id.into(),
         waiting: id.starts_with("watane:") && w.posts.is_empty(),
-        posts: w.posts.iter().map(|p| Summary { id: p.id.clone(), title: p.title.clone(), version: p.latest }).collect(),
+        posts: w
+            .posts
+            .iter()
+            .map(|p| Summary {
+                id: p.id.clone(),
+                title: p.title.clone(),
+                version: p.latest,
+            })
+            .collect(),
         address: w.address,
         name: w.name,
         error: w.error.map(capped),
     }
 }
-fn key(k: usize) -> String { format!("writer/{k}") }
-fn index_key(k: usize) -> String { format!("writer/{k}/index") }
+fn key(k: usize) -> String {
+    format!("writer/{k}")
+}
+fn index_key(k: usize) -> String {
+    format!("writer/{k}/index")
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::exports::mods::blog_based::following::Guest as Following;
     use crate::format::{IndexPost, Version};
-    use crate::kv::imp::{reply, reset, GETS};
+    use crate::kv::imp::{GETS, reply, reset};
     use std::future::Future;
     use std::task::{Context, Poll, Waker};
 
     fn ready<T>(f: impl Future<Output = T>) -> T {
         let mut f = std::pin::pin!(f);
         let mut cx = Context::from_waker(Waker::noop());
-        match f.as_mut().poll(&mut cx) { Poll::Ready(value) => value, Poll::Pending => panic!("test fake should be ready") }
+        match f.as_mut().poll(&mut cx) {
+            Poll::Ready(value) => value,
+            Poll::Pending => panic!("test fake should be ready"),
+        }
     }
     const ALICE: &str = "github:alice/notes@main";
-    fn follow() { reset(); <Mod as Following>::follow(ALICE.into()).unwrap(); }
-    fn url(path: &str) -> String { format!("https://raw.githubusercontent.com/alice/notes/main/blog-based/{path}") }
-    fn index(texts: &[&str]) -> Vec<u8> {
-        format::write_index(&Index { format: 1, writer: ALICE.into(), name: "Alice".into(), posts: vec![IndexPost {
-            id: "p1".into(), versions: texts.iter().enumerate().map(|(i,t)| Version {
-                version: i as u32 + 1, title: format!("T{}", i + 1), sha256: sha256_hex(t.as_bytes())
-            }).collect()
-        }] })
+    fn follow() {
+        reset();
+        <Mod as Following>::follow(ALICE.into()).unwrap();
     }
-    fn refresh() -> Progress { ready(<Mod as Following>::refresh(ALICE.into())).unwrap() }
+    fn url(path: &str) -> String {
+        format!("https://raw.githubusercontent.com/alice/notes/main/blog-based/{path}")
+    }
+    fn index(texts: &[&str]) -> Vec<u8> {
+        format::write_index(&Index {
+            format: 1,
+            writer: ALICE.into(),
+            name: "Alice".into(),
+            posts: vec![IndexPost {
+                id: "p1".into(),
+                versions: texts
+                    .iter()
+                    .enumerate()
+                    .map(|(i, t)| Version {
+                        version: i as u32 + 1,
+                        title: format!("T{}", i + 1),
+                        sha256: sha256_hex(t.as_bytes()),
+                    })
+                    .collect(),
+            }],
+        })
+    }
+    fn refresh() -> Progress {
+        ready(<Mod as Following>::refresh(ALICE.into())).unwrap()
+    }
 
     #[test]
     fn ac1_awaited_refresh_keeps_versions_and_skips_duplicates() {
@@ -228,7 +344,13 @@ mod tests {
         let p = refresh();
         assert_eq!((p.kept, p.remaining, p.error), (2, 0, None)); // F-FOLLOW-4
         assert_eq!(<Mod as Following>::writers()[0].posts[0].version, 2); // F-FOLLOW-5
-        assert_eq!(<Mod as Following>::read(ALICE.into(), "p1".into(), Some(1)).unwrap().post.text, "one"); // F-FOLLOW-6
+        assert_eq!(
+            <Mod as Following>::read(ALICE.into(), "p1".into(), Some(1))
+                .unwrap()
+                .post
+                .text,
+            "one"
+        ); // F-FOLLOW-6
         assert_eq!(refresh().kept, 0); // F-FOLLOW-4
         assert_eq!(GETS.with(|g| g.borrow().len()), 4, "texts read once");
     }
@@ -258,27 +380,53 @@ mod tests {
         reply(&url("posts/p1/2.txt"), Ok((200, b"two".to_vec())));
         assert_eq!((refresh().kept, refresh().remaining), (1, 0)); // F-KEEP-1
         reply(&url("index.json"), Ok((404, vec![])));
-        assert!(refresh().error.unwrap().contains("no blog-based/index.json")); // F-FOLLOW-8
-        assert_eq!(<Mod as Following>::read(ALICE.into(), "p1".into(), Some(1)).unwrap().post.text, "one");
+        assert!(
+            refresh()
+                .error
+                .unwrap()
+                .contains("no blog-based/index.json")
+        ); // F-FOLLOW-8
+        assert_eq!(
+            <Mod as Following>::read(ALICE.into(), "p1".into(), Some(1))
+                .unwrap()
+                .post
+                .text,
+            "one"
+        );
     }
 
     #[test]
     fn ac3_status_hash_and_caps_keep_valid_versions() {
         follow();
         reply(&url("index.json"), Ok((500, vec![])));
-        assert_eq!(refresh().error.as_deref(), Some("github:alice/notes@main: status 500")); // F-FOLLOW-8
+        assert_eq!(
+            refresh().error.as_deref(),
+            Some("github:alice/notes@main: status 500")
+        ); // F-FOLLOW-8
         reply(&url("index.json"), Ok((200, vec![b'x'; kv::MAX_BYTES + 1])));
-        assert_eq!(refresh().error.as_deref(), Some("github:alice/notes@main: index.json is above 4 MiB")); // F-FOLLOW-8
+        assert_eq!(
+            refresh().error.as_deref(),
+            Some("github:alice/notes@main: index.json is above 4 MiB")
+        ); // F-FOLLOW-8
         reply(&url("index.json"), Ok((200, index(&["one", "two"]))));
         reply(&url("posts/p1/1.txt"), Ok((200, b"tampered".to_vec())));
-        reply(&url("posts/p1/2.txt"), Ok((200, vec![b'x'; kv::MAX_BYTES + 1])));
+        reply(
+            &url("posts/p1/2.txt"),
+            Ok((200, vec![b'x'; kv::MAX_BYTES + 1])),
+        );
         let p = refresh();
         assert_eq!((p.kept, p.remaining), (0, 2));
         let error = p.error.unwrap();
-        assert!(error.contains("p1 version 1 does not match its index") && error.contains("p1 version 2 above 4 MiB")); // F-FOLLOW-8
+        assert!(
+            error.contains("p1 version 1 does not match its index")
+                && error.contains("p1 version 2 above 4 MiB")
+        ); // F-FOLLOW-8
         reply(&url("posts/p1/1.txt"), Ok((200, b"one".to_vec())));
         reply(&url("posts/p1/2.txt"), Ok((200, b"two".to_vec())));
         assert_eq!(refresh().kept, 2); // F-FOLLOW-4
-        assert_eq!(ready(kv::http_get("https://example.com/x")).unwrap_err(), "the address is not allowed"); // F-FOLLOW-2
+        assert_eq!(
+            ready(kv::http_get("https://example.com/x")).unwrap_err(),
+            "the address is not allowed"
+        ); // F-FOLLOW-2
     }
 }
