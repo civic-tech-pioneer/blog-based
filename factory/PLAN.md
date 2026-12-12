@@ -14,6 +14,7 @@ In `factory/DONE.md`.
 
 - 2026-12-12 (Rock), S335 r1 F1.2: the followed-read body cap is the host's 1 MiB end to end (watane host TECHNICAL bounds every 0.2.0 `wasi:http` body to 1 MiB; blog-based's 4 MiB was its own TECHNICAL only). A writer can no longer publish an index or text over 1 MiB. undo: raise both if watane offers a larger per-grant bound.
 - 2026-12-12 (Rock), S335 r1 P1.7: confirmed the build's TECHNICAL changes: package 0.3.0, `import published` dropped, the channel collect deferred (0.2.0 refuses an own collect in an async mod; the channel backend was unbuilt).
+- 2026-12-12 (Rock), S335 r2: accepted R2.1 (a followed writer can grow one writer state value past the host 4 MiB value limit; only that follow breaks; same class as the Not protected quota item; to record, #69). security: no live data, no new reach (the follower chose the writer), undo by a per-writer cap.
 - 2026-12-12 (Rock), S335 r1: accepted risks R1.1 to R1.5 (overlapping refreshes, "Checked." after two failures, no read timeout, no version limit per post, dot segments in a branch), each recorded in TECHNICAL.
 
 - 2026-12-12 (Rock): `codex_env = "watane"` set in factory/config.toml. The collection's `watane` Codex environment holds every collection repository (watane-mods factory/codex-envs.toml, picked 2026-12-09), so Codex builds and Claude reviews here as in the other projects.
