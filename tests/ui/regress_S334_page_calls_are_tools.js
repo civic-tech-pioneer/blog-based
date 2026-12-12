@@ -15,7 +15,7 @@ const exported = new Set();
 const ifaces = [...wit.matchAll(/^\s*export\s+([a-z-]+)\s*;/gm)].map((m) => m[1]);
 for (const iface of ifaces) {
   const body = (wit.match(new RegExp('interface ' + iface + ' \\{([\\s\\S]*?)\\n\\}')) || [])[1] || '';
-  for (const m of body.matchAll(/^\s*%?([a-z-]+)\s*:\s*func\b/gm)) exported.add(iface + '.' + m[1]);
+  for (const m of body.matchAll(/^\s*%?([a-z-]+)\s*:\s*(?:async\s+)?func\b/gm)) exported.add(iface + '.' + m[1]);
 }
 const calls = new Set([...app.matchAll(/\bcall\('([a-z-]+\.[a-z-]+)'/g)].map((m) => m[1]));
 
