@@ -49,7 +49,8 @@ jobs:
         if: hashFiles('wit/world.wit') != ''
         timeout-minutes: 20
         run: |
-          rustup target add wasm32-wasip3
+          # rc.5 still uses P2 for its unit runner and P3 for this mod's async component.
+          rustup target add wasm32-wasip2 wasm32-wasip3
           if [ "${{ steps.cache.outputs.cache-hit }}" != true ]; then
             cargo install --locked --root ~/watane --git https://github.com/civic-tech-pioneer/watane --tag "$WATANE_TAG" watane-dev watane-host
             # The crate allowlist (doctor's env.allowlist): run the fix that doctor gives, once.
