@@ -1,0 +1,13 @@
+{
+  "fakes": {
+    "wasi:http/client": {
+      "send": {"status":200, "body":["{\"format\":1}", ""], "read-error":true}
+    }
+  },
+  "steps": [
+    {"call":"following.follow", "args":{"address":"github:alice/notes@main"},
+     "returns":{"ok":{"id":"github:alice/notes@main","address":"github:alice/notes@main","name":"github:alice/notes@main","posts":[],"waiting":false,"error":null}}},
+    {"call":"following.refresh", "args":{"writer":"github:alice/notes@main"},
+     "returns":{"ok":{"kept":0,"remaining":0,"error":"github:alice/notes@main: the read failed: ErrorCode::ConnectionTerminated"}}}
+  ]
+}

@@ -5,17 +5,17 @@
   {"call": "following.follow", "args": {"address": "github:alice/.."},
    "returns": {"err": "blog-based follows watane:<key>@<base>#blog-based-posts, github:<owner>/<repo>[@<branch>] or https://github.com/<owner>/<repo>"}},
   {"call": "following.follow", "args": {"address": "https://github.com/Alice/Notes/"},
-   "returns": {"ok": {"id": "github:alice/notes@main", "address": "github:Alice/Notes@main", "name": "github:Alice/Notes@main", "posts": [], "waiting": false, "reading": false, "error": null}}},
+   "returns": {"ok": {"id": "github:alice/notes@main", "address": "github:Alice/Notes@main", "name": "github:Alice/Notes@main", "posts": [], "waiting": false, "error": null}}},
   {"call": "following.follow", "args": {"address": "github:alice/notes@main"},
-   "returns": {"ok": {"id": "github:alice/notes@main", "address": "github:Alice/Notes@main", "name": "github:Alice/Notes@main", "posts": [], "waiting": false, "reading": false, "error": null}}},
+   "returns": {"ok": {"id": "github:alice/notes@main", "address": "github:Alice/Notes@main", "name": "github:Alice/Notes@main", "posts": [], "waiting": false, "error": null}}},
   {"call": "following.follow", "args": {"address": "watane:yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy@https://c.example/#blog-based-posts"},
-   "returns": {"ok": {"id": "watane:yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy", "address": "watane:yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy@https://c.example/#blog-based-posts", "name": "watane:yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy@https://c.example/#blog-based-posts", "posts": [], "waiting": true, "reading": false, "error": null}}},
+   "returns": {"ok": {"id": "watane:yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy", "address": "watane:yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy@https://c.example/#blog-based-posts", "name": "watane:yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy@https://c.example/#blog-based-posts", "posts": [], "waiting": true, "error": null}}},
   {"call": "following.refresh", "args": {"writer": "watane:yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"},
    "returns": {"ok": {"kept": 0, "remaining": 0, "error": "following a watane channel comes in a later version of blog-based"}}},
   {"call": "following.refresh", "args": {"writer": "github:bob/x@main"}, "returns": {"err": "not following github:bob/x@main"}},
   {"call": "following.read", "args": {"writer": "github:bob/x@main", "id": "p1", "version": null}, "returns": {"err": "not following github:bob/x@main"}},
   {"call": "following.read", "args": {"writer": "github:alice/notes@main", "id": "p1", "version": null}, "returns": {"err": "github:alice/notes@main has no post p1"}},
   {"call": "following.writers", "returns": [
-    {"id": "github:alice/notes@main", "address": "github:Alice/Notes@main", "name": "github:Alice/Notes@main", "posts": [], "waiting": false, "reading": false, "error": null},
-    {"id": "watane:yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy", "address": "watane:yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy@https://c.example/#blog-based-posts", "name": "watane:yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy@https://c.example/#blog-based-posts", "posts": [], "waiting": true, "reading": false, "error": "following a watane channel comes in a later version of blog-based"}]}
+    {"id": "github:alice/notes@main", "address": "github:Alice/Notes@main", "name": "github:Alice/Notes@main", "posts": [], "waiting": false, "error": null},
+    {"id": "watane:yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy", "address": "watane:yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy@https://c.example/#blog-based-posts", "name": "watane:yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy@https://c.example/#blog-based-posts", "posts": [], "waiting": true, "error": "following a watane channel comes in a later version of blog-based"}]}
 ]}

@@ -55,7 +55,7 @@ Realises: F-WRITE-*, F-VER-*, F-AGENT-1
 Realises: F-WRITE-*, F-VER-*, F-AGENT-1
 
 In 0.1.0 the mod exports one interface, `posts`, and imports only `watane:host/state`; 3.2 adds to
-it in 0.2.0:
+it in 0.3.0:
 
 ```wit
 interface posts {
@@ -89,8 +89,7 @@ The host gives agents these four calls as MCP tools named `blog-based_posts_list
 
 Realises: F-PUB-*, F-FOLLOW-*, F-AGENT-4
 
-The package version stays `0.2.0`. The mod imports its own interface `published` (a collect,
-watane W34: no grant), `watane:host/state@0.2.0`, and `wasi:http/client@0.3.0` and
+The package version becomes `0.3.0`. The mod imports `watane:host/state@0.2.0`, and `wasi:http/client@0.3.0` and
 `wasi:http/types@0.3.0`. `mod.toml` grants only `[http] hosts = ["raw.githubusercontent.com"]`.
 `refresh` awaits each HTTP answer before returning; it leaves no background read or durable
 request. The world:
@@ -100,7 +99,6 @@ world blog-based {
   import watane:host/state@0.2.0;
   import wasi:http/client@0.3.0;
   import wasi:http/types@0.3.0;
-  import published;
   export posts;
   export publish;
   export following;
@@ -173,9 +171,10 @@ interface published {
 }
 ```
 
-Watane 0.2.0 links `wasi:http@0.3` under the exact host grant. `watane-dev` writes the host and
-WASI WIT dependencies. The former 0.1.0 stream imports and sink export are removed. A pack
-imports no network interface.
+Watane 0.2.0 links `wasi:http@0.3` under the exact host grant. The former 0.1.0 stream
+imports and sink export are removed. The unbuilt channel collect `published` is defined for a
+future pack, but cannot be imported by this async mod: 0.2.0 refuses own event and collect outlets
+in an async world. A pack imports no network interface.
 
 Refusals, as the `err` string: `a backend is needed` (F-PUB-7), `no post <id>`,
 `post <id> has no version <n>`, `nothing is published yet`, `a name needs 1 to 56 characters`,
@@ -427,7 +426,7 @@ The pack's files, as `archive` holds them (5.11); every one is ASCII:
   holds only these two keys whatever the name. Not `escape_debug`: its `\'` and `\u{..}` are not
   TOML.
 - `wit/world.wit`: `package mods:blog-based-posts@1.0.<t>;` and `world blog-based-posts { export
-  mods:blog-based/published@0.2.0; }`, where t is the number of published versions in all, which
+  mods:blog-based/published@0.3.0; }`, where t is the number of published versions in all, which
   only grows (0 for the first pack).
 - `logic/Cargo.toml`, `logic/src/lib.rs` (fixed code that answers `index` and `text` from
   `site.rs`), and `logic/src/site.rs`: the writer key, the name and, per published version, its id,
@@ -450,7 +449,7 @@ SHA-256 and the commands filled in; the agent chooses the folder:
    (never by retyping them), which check every file's SHA-256, and runs there
    `watane-dev add --release <R> --json` (which writes `deps.json`), `watane-dev test --json` and
    `watane-dev publish --push --no-source --json`; the writer confirms the release in the watane
-   app. `R` is the ReleaseRef of the blog-based release that first defines `published@0.2.0`: a mod
+   app. `R` is the ReleaseRef of the blog-based release that first defines `published@0.3.0`: a mod
    cannot read its own release, so it is a constant of the logic, set when that release is
    published (the channel slice). `--no-source` pushes no source repository: the pack's only source is the
    published texts, which its package already holds.
