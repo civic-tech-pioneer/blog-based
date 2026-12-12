@@ -336,6 +336,15 @@ mod tests {
     }
 
     #[test]
+    fn ac_follow_once_without_network() {
+        follow();
+        let again = <Mod as Following>::follow("https://github.com/Alice/Notes".into()).unwrap();
+        assert_eq!(again.id, ALICE); // F-FOLLOW-1
+        assert_eq!(<Mod as Following>::writers().len(), 1); // F-FOLLOW-1
+        assert!(GETS.with(|g| g.borrow().is_empty()));
+    }
+
+    #[test]
     fn ac1_awaited_refresh_keeps_versions_and_skips_duplicates() {
         follow();
         reply(&url("index.json"), Ok((200, index(&["one", "two"]))));
@@ -393,6 +402,7 @@ mod tests {
                 .text,
             "one"
         );
+        assert_eq!(kv::get("writer/1/p1/1").as_deref(), Some(b"one".as_slice())); // F-FOLLOW-9: reading did not change the writer's text
     }
 
     #[test]
