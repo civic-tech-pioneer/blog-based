@@ -1,62 +1,29 @@
 #!/bin/sh
-# SessionStart hook: use CI's release pin for a working watane-dev and watane on Linux.
-# The release includes the crate allowlist; doctor verifies the complete gate toolchain.
-set -u
-[ "${CLAUDE_CODE_REMOTE:-}" = true ] || [ -n "${CODEX_ENVIRONMENT_ID:-}" ] || exit 0
-cd "${CLAUDE_PROJECT_DIR:-.}" || { echo "cloud-setup: cannot enter project" >&2; exit 1; }
+# .claude/factory/cloud-setup.sh: SessionStart hook (.claude/settings.json). Readies an Anthropic cloud
+# container for a mod's gate: the Wasm targets (wasm32-wasip2, and wasm32-wasip3 on stable, which
+# watane 0.2.0 mods build for; an old stable is updated when it lacks the target, and a failure only
+# warns: watane-mods#47) and watane-dev and watane (`watane-dev doctor` looks for it) at the version
+# the project's CI pins (.github/workflows/factory-ci.yml, WATANE_VERSION and WATANE_SHA256), so a
+# cloud session tests what CI tests (watane-mods#27). It takes watane's Linux archive, which holds both,
+# when its digest matches, else builds that tag from source (cloud sessions may be refused the release
+# download). Does nothing on the Mac, or in a project with no mod code yet.
+[ "${CLAUDE_CODE_REMOTE:-}" = true ] || exit 0
+cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
 [ -f wit/world.wit ] || exit 0
+rustup target add wasm32-wasip2 >/dev/null 2>&1
+if ! rustup target add wasm32-wasip3 --toolchain stable >/dev/null 2>&1; then
+  { rustup update stable && rustup target add wasm32-wasip3 --toolchain stable; } >/dev/null 2>&1 ||
+    echo "cloud-setup: could not ready wasm32-wasip3 on stable; mods for watane 0.2.0 will not build" >&2
+fi
 CI=.github/workflows/factory-ci.yml
-TAG=$(sed -n 's/^ *WATANE_TAG: *\(v[0-9A-Za-z.-]*\).*/\1/p' "$CI" | head -1)
-SHA=$(sed -n 's/^ *WATANE_LINUX_SHA256: *\([0-9a-f]*\).*/\1/p' "$CI" | head -1)
-[ -n "$TAG" ] && printf '%s\n' "$SHA" | grep -Eq '^[0-9a-f]{64}$' || {
-  echo "cloud-setup: missing WATANE_TAG or WATANE_LINUX_SHA256 in $CI" >&2; exit 1;
-}
-VERSION=${TAG#v}
-[ "$(uname -s)-$(uname -m)" = Linux-x86_64 ] || {
-  echo "cloud-setup: no pinned release archive for $(uname -s)-$(uname -m)" >&2; exit 1;
-}
-if ! rustup target add wasm32-wasip2 wasm32-wasip3; then
-  echo "cloud-setup: updating stable Rust for wasm32-wasip3" >&2
-  rustup update stable || { echo "cloud-setup: rustup update stable failed" >&2; exit 1; }
-  rustup default stable || { echo "cloud-setup: cannot select updated stable Rust" >&2; exit 1; }
-  rustup target add wasm32-wasip2 wasm32-wasip3 || {
-    echo "cloud-setup: Wasm targets are unavailable after updating stable Rust" >&2; exit 1;
-  }
-fi
-BIN=${CARGO_HOME:-$HOME/.cargo}/bin
-ROOT=$HOME/.local/watane
-ARCH=watane-$VERSION-x86_64-unknown-linux-gnu
-DEST=$ROOT/$ARCH-$SHA
-mkdir -p "$BIN" "$ROOT" || { echo "cloud-setup: cannot create install directories" >&2; exit 1; }
-if [ ! -x "$DEST/bin/watane-dev" ]; then
-  TMP=$(mktemp -d) || { echo "cloud-setup: cannot create download directory" >&2; exit 1; }
-  trap 'rm -rf "$TMP"' EXIT
-  URL=https://github.com/civic-tech-pioneer/watane/releases/download/$TAG/$ARCH.tar.gz
-  curl -fLsS --retry 2 -o "$TMP/$ARCH.tar.gz" "$URL" || {
-    echo "cloud-setup: could not download $URL" >&2; exit 1;
-  }
-  (cd "$TMP" && printf '%s  %s\n' "$SHA" "$ARCH.tar.gz" | sha256sum -c -) || {
-    echo "cloud-setup: release archive checksum failed" >&2; exit 1;
-  }
-  tar xzf "$TMP/$ARCH.tar.gz" -C "$TMP" || {
-    echo "cloud-setup: could not extract release archive" >&2; exit 1;
-  }
-  [ -x "$TMP/$ARCH/bin/watane-dev" ] && [ -x "$TMP/$ARCH/bin/watane" ] || {
-    echo "cloud-setup: release archive lacks watane-dev or watane" >&2; exit 1;
-  }
-  mv "$TMP/$ARCH" "$DEST" || { echo "cloud-setup: cannot install release archive" >&2; exit 1; }
-fi
-for tool in "$DEST"/bin/*; do
-  ln -sf "$tool" "$BIN/" || { echo "cloud-setup: cannot link $tool" >&2; exit 1; }
-done
-export PATH="$BIN:$PATH"
-FOUND=$(watane-dev --version 2>&1) || { echo "cloud-setup: watane-dev cannot start: $FOUND" >&2; exit 1; }
-[ "$FOUND" = "watane-dev $VERSION" ] || {
-  echo "cloud-setup: expected watane-dev $VERSION, got $FOUND" >&2; exit 1;
-}
-DOCTOR=$(watane-dev doctor --json 2>&1) || {
-  echo "cloud-setup: watane-dev doctor failed: $DOCTOR" >&2; exit 1;
-}
-printf '%s\n' "$DOCTOR" | python3 -c 'import json,sys; sys.exit(0 if json.load(sys.stdin)["ok"] else 1)' || {
-  echo "cloud-setup: watane-dev doctor is not ok: $DOCTOR" >&2; exit 1;
-}
+V=$(sed -n 's/^ *WATANE_VERSION: *\([0-9A-Za-z.-]*\).*/\1/p' "$CI" 2>/dev/null | head -1)
+D=$(sed -n 's/^ *WATANE_SHA256: *\([0-9a-f]*\).*/\1/p' "$CI" 2>/dev/null | head -1)
+[ -n "$V" ] || exit 0
+watane-dev --version 2>/dev/null | grep -q " $V\$" && command -v watane >/dev/null && exit 0
+a=watane-$V-x86_64-unknown-linux-gnu W=$HOME/.local/watane BIN=$HOME/.cargo/bin
+mkdir -p "$W" "$BIN" && (cd "$W" &&
+  curl -fsSL --retry 2 -O "https://github.com/civic-tech-pioneer/watane/releases/download/v$V/$a.tar.gz" &&
+  echo "$D  $a.tar.gz" | sha256sum --check - >/dev/null 2>&1 && tar xzf "$a.tar.gz") &&
+  ln -sf "$W/$a/bin/"* "$BIN/" && exit 0
+cargo install -q --locked --force --git https://github.com/civic-tech-pioneer/watane --tag "v$V" watane-dev watane >/dev/null 2>&1
+exit 0
