@@ -439,4 +439,12 @@ mod tests {
             "the address is not allowed"
         ); // F-FOLLOW-2
     }
+
+    #[test]
+    fn hostile_index_error_is_capped_and_sanitized() {
+        follow();
+        reply(&url("index.json"), Ok((200, format!("{{\"format\":\"{}\"}}", "\u{202e}é".repeat(100_000)).into_bytes())));
+        let e = refresh().error.unwrap();
+        assert!(e.chars().count() <= 300 && !e.contains('\u{202e}') && !e.contains("éé"));
+    }
 }
