@@ -376,14 +376,14 @@ of 4.2, the reader rules, keeping and `changed` are shared and do not know which
   steps of `site` and `archive`; the index and the texts come from one shared function (`collect`).
 - Follower side (`follow.rs`): the writer id names the backend; only the way the bytes of the
   index and the texts arrive differs. GitHub's arrive as awaited HTTP answers (5.8); a channel's
-  will arrive as collect answers (5.7). Both end in the same two functions: `index_ended` (the reader rules, the
-  changed versions, the versions to read) and `keep` (a version kept once, never rewritten).
+  needs another design (5.7), because 0.2.0 refuses an own collect import in an async mod. GitHub's
+  path validates the index before keeping, and `keep` writes a version once, never rewriting it.
 
 A new backend is a new `backend` case, a new address form, its files in `publish.rs` and its way of
 fetching in `follow.rs`; a backend never writes anywhere itself (F-PUB-5). The writer id says which
 backend a followed writer uses: a follower finds it from the address alone. A Rust trait over the
-fetching waits for the second backend: GitHub's fetch is asynchronous and a channel's is a
-collect within one call, so one trait would fit only one of them today (S222's spike).
+fetching waits for the second backend: GitHub's fetch is asynchronous, while channel following
+needs a compatible design (5.7), so one trait would fit only one of them today.
 
 ### 5.6 Publishing
 
@@ -407,6 +407,10 @@ Realises: F-PUB-1, F-PUB-2, F-PUB-3, F-PUB-4, F-PUB-6, F-PUB-7
 ### 5.7 The own channel backend
 
 Realises: F-PUB-1, F-PUB-5, F-FOLLOW-3, F-FOLLOW-4
+
+This backend is unbuilt. The former collect based follower design below needs revision before its
+slice: watane 0.2.0 refuses an own collect import in an async mod (3.2), so this version keeps the
+`published` interface definition for future packs but does not import or call it.
 
 Watane's channel holds only signed statements about releases and listings (watane dist 4.1, 4.3),
 and only `dist` signs, after the participant's confirmation (W13). So the writer's published
@@ -704,7 +708,7 @@ named here gets the adversary):
 
 | Id | Boundary | Attacker | Holds it | Files |
 |---|---|---|---|---|
-| B1 | untrusted network content into state: what a GitHub repository (or GitHub) answers becomes kept versions only through 4.2's reader rules, the 4 MiB body cap, the SHA-256 of each text, and keep-first | a followed writer, anyone who can push to her repository, or GitHub | the awaited HTTP reader caps each body at 4 MiB; `index_ended` writes nothing of an index that fails the rules; `keep` writes a version once; `state.commit` records accepted versions before another await; a kept `error` is capped at 300 characters, quotes no index text and holds no control, direction, separator or listed invisible character (not every Unicode Cf) (S231, #32), and `writers` caps and filters it again when it shows it (review S231 A1.1, R2.1) | `logic/src/follow.rs`, `logic/src/format.rs`, `logic/src/kv.rs` |
+| B1 | untrusted network content into state: what a GitHub repository (or GitHub) answers becomes kept versions only through 4.2's reader rules, the 4 MiB body cap, the SHA-256 of each text, and keep-first | a followed writer, anyone who can push to her repository, or GitHub | the awaited HTTP reader caps each body at 4 MiB; `refresh` writes nothing of an index that fails the rules; `keep` writes a version once; `state.commit` records accepted versions before another await; a kept `error` is capped at 300 characters, quotes no index text and holds no control, direction, separator or listed invisible character (not every Unicode Cf) (S231, #32), and `writers` caps and filters it again when it shows it (review S231 A1.1, R2.1) | `logic/src/follow.rs`, `logic/src/format.rs`, `logic/src/kv.rs` |
 | B2 | followed text, names and titles into the page: shown as text, never as HTML | the same | `textContent` only; a writer shown by address, the name apart as her claim | `ui/app.js`, `ui/index.html` |
 | B3 | what leaves the machine: `site` and `archive` hold only published versions (F-PUB-3); requests go only to `raw.githubusercontent.com` (the grant), at URLs built from a parsed address and ids and versions that passed 4.2's rules | a caller of the mod, a hostile index (ids and versions in URLs) | `collect` reads versions 1 to `published/<id>`; `raw_url` from a parsed `Repo`; the host refuses other hosts | `logic/src/publish.rs`, `logic/src/format.rs`, `logic/src/follow.rs`, `mod.toml`, `wit/world.wit` |
 | B4 | the steps run on the writer's machine with her rights: they write only `blog-based/` files that pass both checks, and nothing else | a changed archive between `site` and the fetch, or a hostile build's archive | the listing, path and `SHA256SUMS` checks of 5.11, and no link or path of another kind where step 2 writes, before any write; scripts quoted for any shell | `logic/src/publish.rs`, `logic/src/codec.rs`, `tests/delivery/` |
@@ -715,7 +719,7 @@ Grants, each approved by the participant in watane (watane section 3):
 |---|---|---|
 | blog-based | `storage` | posts, settings and kept versions (4, 4.1) |
 | blog-based | `http raw.githubusercontent.com` (new in 0.2.0) | reading GitHub writers (5.8); HTTPS only, that host only (host 6.8) |
-| blog-based | none for `published` | an import of its own package is a collect it sends (W34) |
+| blog-based | none for `published` | the interface is defined for future packs but not imported in this version (3.2) |
 | post pack | `subscribe mods:blog-based/published from blog-based` | answering followers' collects (5.7); the pack has no storage and no network |
 
 No grant writes to a backend: a channel release is signed by watane's `dist` after the writer's
