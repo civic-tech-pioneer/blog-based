@@ -785,6 +785,9 @@ Not protected:
   6.2) with about 256 versions of 1 MiB. After that, the follower's own `posts.write` fails, and there
   is no unfollow (FUNCTIONAL Later). This needs a writer the follower chose to follow; its fix
   (unfollow, a per-writer cap) is Later work.
+- R2.1: after many index generations, one followed writer's state value (`posts` and `changed`
+  never shrink) can exceed the host's 4 MiB `value_bytes` limit. Every refresh of that writer then
+  traps. Only a writer the follower chose can cause this; unfollow or a per-writer cap is Later work.
 - a follower's reads tell GitHub which writers the follower follows, and when.
 
 ## 7. Decisions
