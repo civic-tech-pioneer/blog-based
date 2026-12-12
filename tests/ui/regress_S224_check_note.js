@@ -9,7 +9,7 @@ run('regress_S224_check_note', async (p) => {
   await p.waitForFunction(() => document.querySelector('#check-note').textContent !== '');
   if (await note() !== 'No writers to check.') f.push('no writers: ' + JSON.stringify(await note()));
   if (await refreshes() !== 0) f.push('asked a refresh with no writer');
-  await p.evaluate(() => { window.__writers.push({ id: 'w1', address: 'github:a/b@main', name: 'Alice', posts: [], waiting: false, reading: false, error: null });
+  await p.evaluate(() => { window.__writers.push({ id: 'w1', address: 'github:a/b@main', name: 'Alice', posts: [], waiting: false, error: null });
     window.__refreshes = [{ kept: 0, remaining: 0, error: 'boom' }]; });
   await p.click('#check');
   await p.waitForFunction(() => /Could not/.test(document.querySelector('#check-note').textContent));

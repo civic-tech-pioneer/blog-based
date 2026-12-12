@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-pub(crate) const MAX_BYTES: usize = 4 << 20;
+pub(crate) const MAX_BYTES: usize = 1 << 20;
 pub(crate) const MAX_POSTS: usize = 10_000;
 const SUFFIX: &str = "#blog-based-posts";
 const Z32: &str = "ybndrfg8ejkmcpqxot1uwisza345h769";
@@ -216,7 +216,7 @@ fn unquoted(e: &serde_json::Error) -> String {
 pub(crate) fn read_index(writer: &str, json: &[u8]) -> Result<Index, String> {
     let fail = |what: String| Err(format!("{writer}: {what}"));
     if json.len() > MAX_BYTES {
-        return fail("index.json is above 4 MiB".into());
+        return fail("index.json is above 1 MiB".into());
     }
     let value: serde_json::Value = match serde_json::from_slice(json) {
         Ok(v) => v,
@@ -375,7 +375,7 @@ mod tests {
             "w: the title of p2 version 2 breaks watane's text rules: leading or trailing whitespace refused"
         );
         assert!(read_with(|v| v["posts"][0]["versions"][1]["title"] = "a".repeat(281).into()).contains("count"));
-        assert_eq!(read_index("w", &vec![b' '; MAX_BYTES + 1]).unwrap_err(), "w: index.json is above 4 MiB");
+        assert_eq!(read_index("w", &vec![b' '; MAX_BYTES + 1]).unwrap_err(), "w: index.json is above 1 MiB");
         assert!(read_index("w", b"{").unwrap_err().starts_with("w: index.json is not valid: "));
         let many = serde_json::json!({"format":1,"writer":"x","name":"n",
             "posts": (1..=MAX_POSTS + 1).map(|i| serde_json::json!({"id": format!("p{i}"), "versions": []})).collect::<Vec<_>>()});
@@ -450,6 +450,6 @@ mod tests {
         json.resize(MAX_BYTES, b' ');
         assert_eq!(read_index("w", &json).unwrap(), index());
         json.push(b' ');
-        assert_eq!(read_index("w", &json).unwrap_err(), "w: index.json is above 4 MiB");
+        assert_eq!(read_index("w", &json).unwrap_err(), "w: index.json is above 1 MiB");
     }
 }

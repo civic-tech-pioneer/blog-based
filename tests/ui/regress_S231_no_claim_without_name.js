@@ -4,9 +4,9 @@ const { run } = require('./stub');
 run('regress_S231_no_claim_without_name', async (p) => {
   const f = [];
   await p.evaluate(() => {
-    window.__writers.push({ id: 'w1', address: 'github:a/b@main', name: 'github:a/b@main', posts: [], waiting: false, reading: false, error: null });
-    window.__writers.push({ id: 'w2', address: 'github:c/d@main', name: '', posts: [], waiting: false, reading: false, error: null });
-    window.__writers.push({ id: 'w3', address: 'github:e/f@main', name: 'Eve', posts: [], waiting: false, reading: false, error: null });
+    window.__writers.push({ id: 'w1', address: 'github:a/b@main', name: 'github:a/b@main', posts: [], waiting: false, error: null });
+    window.__writers.push({ id: 'w2', address: 'github:c/d@main', name: '', posts: [], waiting: false, error: null });
+    window.__writers.push({ id: 'w3', address: 'github:e/f@main', name: 'Eve', posts: [], waiting: false, error: null });
     window.__sendChanged();
   });
   await p.waitForFunction(() => document.querySelectorAll('#writers .writer').length === 3);

@@ -8,7 +8,7 @@ run('regress_S231_check_until_reads_end', async (p) => {
   const settle = () => p.waitForTimeout(200);
   await p.evaluate(() => {
     for (const [id, a] of [['w1', 'github:a/b@main'], ['w2', 'github:c/d@main']]) {
-      window.__writers.push({ id, address: a, name: '', posts: [], waiting: false, reading: false, error: null });
+      window.__writers.push({ id, address: a, name: '', posts: [], waiting: false, error: null });
     }
     window.__refreshes = [{ kept: 0, remaining: 1, error: null }, { kept: 0, remaining: 1, error: null }];
   });

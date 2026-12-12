@@ -5,8 +5,8 @@ run('regress_S231_check_waits_past_a_channel_writer', async (p) => {
   const ch = 'watane:yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy@https://a.example/#blog-based-posts';
   const later = 'following a watane channel comes in a later version of blog-based';
   await p.evaluate(([ch, later]) => {
-    window.__writers.push({ id: 'w1', address: 'github:a/b@main', name: 'github:a/b@main', posts: [], waiting: false, reading: false, error: null });
-    window.__writers.push({ id: 'w2', address: ch, name: ch, posts: [], waiting: true, reading: false, error: null });
+    window.__writers.push({ id: 'w1', address: 'github:a/b@main', name: 'github:a/b@main', posts: [], waiting: false, error: null });
+    window.__writers.push({ id: 'w2', address: ch, name: ch, posts: [], waiting: true, error: null });
     window.__refreshes = [{ kept: 0, remaining: 1, error: null }, { kept: 0, remaining: 0, error: later }];
   }, [ch, later]);
   await p.click('#check');

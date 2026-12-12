@@ -61,6 +61,7 @@ impl Guest for Mod {
     }
 
     async fn refresh(writer: String) -> Result<Progress, String> {
+        let _transaction = kv::transaction();
         let k = find(&writer)?;
         let mut w = state(k);
         let repo = match format::parse_address(&w.address) {
@@ -68,6 +69,7 @@ impl Guest for Mod {
             _ => {
                 w.error = Some(capped(CHANNEL_LATER.into()));
                 put_json(&key(k), &w);
+                kv::commit()?;
                 return Ok(Progress {
                     kept: 0,
                     remaining: 0,
@@ -83,8 +85,8 @@ impl Guest for Mod {
             )),
             Ok((200, body)) => format::read_index(&w.address, &body),
             Ok((status, _)) => Err(format!("{}: status {status}", w.address)),
-            Err(e) if e == "above 4 MiB" => {
-                Err(format!("{}: index.json is above 4 MiB", w.address))
+            Err(e) if e == "above 1 MiB" => {
+                Err(format!("{}: index.json is above 1 MiB", w.address))
             }
             Err(e) => Err(format!("{}: {e}", w.address)),
         };
@@ -93,6 +95,7 @@ impl Guest for Mod {
             Err(e) => {
                 w.error = Some(capped(e));
                 put_json(&key(k), &w);
+                kv::commit()?;
                 return Ok(Progress {
                     kept: 0,
                     remaining: remaining(k),
@@ -101,6 +104,7 @@ impl Guest for Mod {
             }
         };
         w.name = index.name.clone();
+        w.error = None;
         let mut wanted = Vec::new();
         for p in &index.posts {
             for v in &p.versions {
@@ -152,6 +156,7 @@ impl Guest for Mod {
         w = state(k);
         w.error = skipped_error(&w.address, &skipped).map(capped);
         put_json(&key(k), &w);
+        kv::commit()?;
         Ok(Progress {
             kept,
             remaining: remaining(k),
@@ -416,7 +421,7 @@ mod tests {
         reply(&url("index.json"), Ok((200, vec![b'x'; kv::MAX_BYTES + 1])));
         assert_eq!(
             refresh().error.as_deref(),
-            Some("github:alice/notes@main: index.json is above 4 MiB")
+            Some("github:alice/notes@main: index.json is above 1 MiB")
         ); // F-FOLLOW-8
         reply(&url("index.json"), Ok((200, index(&["one", "two"]))));
         reply(&url("posts/p1/1.txt"), Ok((200, b"tampered".to_vec())));
@@ -429,7 +434,7 @@ mod tests {
         let error = p.error.unwrap();
         assert!(
             error.contains("p1 version 1 does not match its index")
-                && error.contains("p1 version 2 above 4 MiB")
+                && error.contains("p1 version 2 above 1 MiB")
         ); // F-FOLLOW-8
         reply(&url("posts/p1/1.txt"), Ok((200, b"one".to_vec())));
         reply(&url("posts/p1/2.txt"), Ok((200, b"two".to_vec())));
@@ -443,8 +448,108 @@ mod tests {
     #[test]
     fn hostile_index_error_is_capped_and_sanitized() {
         follow();
-        reply(&url("index.json"), Ok((200, format!("{{\"format\":\"{}\"}}", "\u{202e}é".repeat(100_000)).into_bytes())));
+        reply(
+            &url("index.json"),
+            Ok((
+                200,
+                format!("{{\"format\":\"{}\"}}", "\u{202e}é".repeat(100_000)).into_bytes(),
+            )),
+        );
         let e = refresh().error.unwrap();
         assert!(e.chars().count() <= 300 && !e.contains('\u{202e}') && !e.contains("éé"));
+    }
+
+    #[test]
+    fn error_limits_and_old_error_are_safe() {
+        let e = capped(format!("{}\u{202e}\n\u{200b}", "x".repeat(400)));
+        assert_eq!(e.chars().count(), 300);
+        assert!(e.ends_with('…'));
+        assert!(!e.contains('\n'));
+        assert!(!e.contains('\u{202e}'));
+        assert!(!e.contains('\u{200b}'));
+        follow();
+        let mut w = state(1);
+        w.error = Some("old\u{202e}\n".into());
+        put_json(&key(1), &w);
+        assert_eq!(
+            <Mod as Following>::writers()[0].error.as_deref(),
+            Some("old��")
+        );
+        let skipped = (1..=12)
+            .map(|i| format!("p{i} version 1 failed"))
+            .collect::<Vec<_>>();
+        let e = skipped_error(ALICE, &skipped).unwrap();
+        assert!(e.contains("p10 version 1 failed; and 2 more"));
+        assert!(!e.contains("p11 version"));
+    }
+
+    #[test]
+    fn newest_kept_version_and_non_utf8_skip() {
+        follow();
+        assert!(<Mod as Following>::read(ALICE.into(), "p1".into(), None).is_err());
+        assert!(keep(1, "p1", 2, "hash2", "Second", "two"));
+        assert!(keep(1, "p1", 1, "hash1", "First", "one"));
+        let latest = <Mod as Following>::read(ALICE.into(), "p1".into(), None).unwrap();
+        assert_eq!((latest.post.version, latest.post.text.as_str()), (2, "two"));
+        let mut i: Index = serde_json::from_slice(&index(&["one", "two", "three"])).unwrap();
+        i.posts[0].versions[2].sha256 = sha256_hex(&[0xff]);
+        reply(&url("index.json"), Ok((200, format::write_index(&i))));
+        reply(&url("posts/p1/3.txt"), Ok((200, vec![0xff])));
+        let p = refresh();
+        assert_eq!((p.kept, p.remaining), (0, 1));
+        assert!(p.error.unwrap().contains("is not UTF-8 text"));
+    }
+
+    #[test]
+    fn interrupted_read_keeps_commits_and_retry() {
+        follow();
+        let mut old = state(1);
+        old.error = Some("old read failed".into());
+        put_json(&key(1), &old);
+        reply(&url("index.json"), Ok((200, index(&["one", "two"]))));
+        reply(&url("posts/p1/1.txt"), Ok((200, b"one".to_vec())));
+        crate::kv::imp::hold(&url("posts/p1/2.txt"));
+        let mut future = Box::pin(<Mod as Following>::refresh(ALICE.into()));
+        let mut cx = Context::from_waker(Waker::noop());
+        assert!(matches!(future.as_mut().poll(&mut cx), Poll::Pending));
+        assert_eq!(kv::get("writer/1/p1/1").as_deref(), Some(b"one".as_slice()));
+        assert!(kv::get("writer/1/index").is_some());
+        assert_eq!(
+            state(1).error,
+            None,
+            "accepted index clears stale error before the next await"
+        );
+        assert!(kv::get("writer/1/p1/2").is_none());
+        drop(future);
+        crate::kv::imp::unhold(&url("posts/p1/2.txt"));
+        reply(&url("posts/p1/2.txt"), Ok((200, b"two".to_vec())));
+        let p = refresh();
+        assert_eq!((p.kept, p.remaining, p.error), (1, 0, None));
+    }
+
+    #[test]
+    fn retry_clears_error_and_changed_is_unique() {
+        follow();
+        reply(&url("index.json"), Ok((500, vec![])));
+        assert!(refresh().error.is_some());
+        reply(&url("index.json"), Ok((200, index(&["one"]))));
+        reply(
+            &url("posts/p1/1.txt"),
+            Err("temporarily unavailable".into()),
+        );
+        assert_eq!(refresh().remaining, 1);
+        assert!(
+            state(1)
+                .error
+                .as_ref()
+                .unwrap()
+                .contains("temporarily unavailable")
+        );
+        reply(&url("posts/p1/1.txt"), Ok((200, b"one".to_vec())));
+        assert_eq!(refresh().error, None);
+        reply(&url("index.json"), Ok((200, index(&["changed"]))));
+        refresh();
+        refresh();
+        assert_eq!(state(1).changed, vec![("p1".into(), 1)]);
     }
 }
