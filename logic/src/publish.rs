@@ -382,19 +382,18 @@ mod tests {
             <Mod as Publish>::publish("p1".into(), 1).unwrap_err(),
             "p1 version 1 is above 1 MiB, which readers refuse"
         );
-        // Ten texts of 1 MiB exceed the archive answer cap C.
+        // Ten versions exceed C; one publish builds the archive only once.
         reset();
         <Mod as Publish>::choose(github(), "Alice".into()).unwrap();
-        for i in 0..10 {
-            <Mod as Posts>::write(None, format!("# {i}\n{}", "y".repeat(MAX_BYTES - 4))).unwrap();
+        <Mod as Posts>::write(None, format!("# 1\n{}", "y".repeat(MAX_BYTES - 4))).unwrap();
+        for i in 2..=10 {
+            <Mod as Posts>::write(Some("p1".into()), format!("# {i}\n{}", "y".repeat(MAX_BYTES - 5))).unwrap();
         }
-        let refused = (1..=10).find(|i| <Mod as Publish>::publish(format!("p{i}"), 1).is_err()).unwrap();
-        assert!(refused > 1);
         assert_eq!(
-            <Mod as Publish>::publish(format!("p{refused}"), 1).unwrap_err(),
+            <Mod as Publish>::publish("p1".into(), 10).unwrap_err(),
             format!("the published files would be above {ARCHIVE_CAP} bytes")
         );
-        assert_eq!(super::published(&format!("p{refused}")), 0, "a refused publish changes nothing");
+        assert_eq!(super::published("p1"), 0, "a refused publish changes nothing");
         let many = Index {
             format: 1,
             writer: "w".into(),
