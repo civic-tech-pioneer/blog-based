@@ -54,3 +54,4 @@ if DOCTOR_BAD=1 run_setup test '' 2>"$tmp/err"; then echo 'FAIL ignored doctor f
 grep -q 'doctor failed' "$tmp/err"
 sh "$root/tests/cloud-setup-download.sh"
 sh "$root/tests/regress_S461_old_stable_toolchain.sh"
+sh "$root/tests/regress_S461_pinned_default_toolchain.sh"
