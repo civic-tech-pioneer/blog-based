@@ -4,13 +4,6 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## In flight
 
-### S483 blog-based upkeep: cloud setup robustness and S461 polish (#72 core, #73 polish)
-Sketched 2026-12-12 by Deputy Scissors. Upkeep lane (exempt from the size rule). Builder Codex, reviewer Claude.
-1. `.claude/factory/cloud-setup.sh` pins `rustup default stable` with a test (the review's red test `tests/regress_S461_pinned_default_toolchain.sh`), recovers from a partial earlier install (an existing `$DEST` without `bin/watane-dev`: removed before the move; only `watane` and `watane-dev` linked), and prints no raw rustup error on a setup that succeeds (#72: P2.1, P2.3, P2.6).
-2. The CI header in `.github/workflows/factory-ci.yml` says what CI and cloud setup actually install; the "at most three, then ; and N more" limit of `ui/app.js` has a test; `cloud-setup.sh`'s header records accepted risks R2.1 to R2.3 and the non-x86_64 limit, one line each (#73: P2.4, P2.5, risks).
-- Touches: `.claude/factory/cloud-setup.sh`, `.github/workflows/factory-ci.yml` (header only), `tests/`, `tests/ui/`. Interfaces: none.
-- Constraints: the PR body says `Fixes #72` and `Fixes #73` only for what it does in full, else `Refs`. `.claude/factory/` is the synced factory copy: if the fix belongs in the template (watane-mods `factory/`), say so in the PR body instead of diverging silently.
-
 ## Sketched
 
 ## Done
@@ -40,5 +33,7 @@ In `factory/DONE.md`.
   for any language; (b) can come later as finer provenance.
 
 ## Friction
+
+- 2026-12-13 (S483 R1.1): blog-based keeps a project-specific `.claude/factory/cloud-setup.sh` and a line in `check-mod.sh`; the template sync (51ca287) already reverted S461's hook once and will revert S483's. Proposed factory change: the template calls an optional project-local setup hook (outside `.claude/factory/`) so a project never edits the synced copy.
 
 ## Suite time
