@@ -23,12 +23,12 @@ TARGETS=$(rustup target list --installed 2>/dev/null) || TARGETS=
 if ! { printf '%s\n' "$TARGETS" | grep -qx wasm32-wasip2 &&
        printf '%s\n' "$TARGETS" | grep -qx wasm32-wasip3; }; then
   if ! rustup target add wasm32-wasip2 wasm32-wasip3 >/dev/null 2>&1; then
-  echo "cloud-setup: updating stable Rust for wasm32-wasip3" >&2
-  rustup update stable || { echo "cloud-setup: rustup update stable failed" >&2; exit 1; }
-  rustup default stable || { echo "cloud-setup: cannot select updated stable Rust" >&2; exit 1; }
-  rustup target add wasm32-wasip2 wasm32-wasip3 || {
-    echo "cloud-setup: Wasm targets are unavailable after updating stable Rust" >&2; exit 1;
-  }
+    echo "cloud-setup: updating stable Rust for wasm32-wasip3" >&2
+    rustup update stable || { echo "cloud-setup: rustup update stable failed" >&2; exit 1; }
+    rustup default stable || { echo "cloud-setup: cannot select updated stable Rust" >&2; exit 1; }
+    rustup target add wasm32-wasip2 wasm32-wasip3 || {
+      echo "cloud-setup: Wasm targets are unavailable after updating stable Rust" >&2; exit 1;
+    }
   fi
 fi
 BIN=${CARGO_HOME:-$HOME/.cargo}/bin
