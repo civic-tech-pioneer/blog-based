@@ -53,5 +53,21 @@ run('regress_S461_page_safety', async (p) => {
   await p.click('#check');
   await p.waitForFunction(() => document.querySelector('#check-note').textContent.includes('github:b/two@main'));
   if (!(await p.locator('#check-note').textContent()).includes('second writer failed')) failures.push('first long error hid the second writer');
+  // AC2 (#73 P2.5, F-FOLLOW-8): four errors show three details and one remainder.
+  await p.evaluate(() => {
+    window.__writers = Array.from({ length: 4 }, (_, i) => ({
+      id: 'limit' + i, address: 'github:limit/' + i + '@main', name: 'Limit ' + i,
+      posts: [], waiting: false, error: 'failure ' + i,
+    }));
+    window.__refreshes = Array.from({ length: 4 }, () => ({ kept: 0, remaining: 0, error: null }));
+    window.__sendChanged();
+  });
+  await p.click('#check');
+  await p.waitForFunction(() => document.querySelector('#check-note').textContent.startsWith('Could not check:'));
+  const limited = await p.locator('#check-note').textContent();
+  if (!limited.includes('failure 0') || !limited.includes('failure 1') || !limited.includes('failure 2') ||
+      limited.includes('failure 3') || !limited.endsWith('; and 1 more')) {
+    failures.push('four errors did not show three details and a remainder: ' + JSON.stringify(limited));
+  }
   return failures;
 });
