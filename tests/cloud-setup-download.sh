@@ -38,6 +38,16 @@ run_setup() {
 }
 run_setup "$tmp/home" "$tmp/cargo" "$tmp/release.tar.gz" >"$tmp/out" 2>"$tmp/err"
 [ -L "$tmp/cargo/bin/watane" ] && [ -L "$tmp/cargo/bin/watane-dev" ]
+# AC2 (#72 P2.3): a partial prior install is replaced, and unrelated binaries stay unlinked.
+printf '#!/bin/sh\nexit 0\n' > "$tmp/release/$arch/bin/unrelated"
+chmod +x "$tmp/release/$arch/bin/unrelated"
+tar czf "$tmp/release.tar.gz" -C "$tmp/release" "$arch"
+partial_sha=$(sha256sum "$tmp/release.tar.gz" | cut -d' ' -f1)
+sed -i "s/^  WATANE_LINUX_SHA256: .*/  WATANE_LINUX_SHA256: $partial_sha/" "$tmp/project/.github/workflows/factory-ci.yml"
+mkdir -p "$tmp/partial-home/.local/watane/$arch-$partial_sha"
+run_setup "$tmp/partial-home" "$tmp/partial-cargo" "$tmp/release.tar.gz" >"$tmp/out" 2>"$tmp/err"
+[ -L "$tmp/partial-cargo/bin/watane" ] && [ -L "$tmp/partial-cargo/bin/watane-dev" ]
+[ ! -e "$tmp/partial-cargo/bin/unrelated" ] || { echo 'FAIL linked an unrelated binary'; exit 1; }
 printf x >> "$tmp/release.tar.gz"
 if run_setup "$tmp/bad-home" "$tmp/bad-cargo" "$tmp/release.tar.gz" >"$tmp/out" 2>"$tmp/err"; then
   echo 'FAIL accepted a release archive with the wrong checksum'; exit 1
