@@ -44,8 +44,7 @@ and combined separately. And people now write specifications for agents as much 
 
 1. The writing first: "write posts, keep their versions, publish them, follow other writers, and see
    what has fallen behind its sources" (V1, V3, V4, V6).
-2. Sources and versions recorded per post: "The first version prepares for [decisions inside the
-   text] without building it" (V4).
+2. Sources and versions recorded per post, so that decisions inside the text can follow (V4).
 
 ## Success
 

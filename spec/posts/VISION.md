@@ -23,7 +23,7 @@ Information holder.
 ## Responsibilities
 
 - knows each post of the person and every version of it, exactly as saved;
-- does saving a new version of a post, and refuses a save that holds no text;
+- does saving a new version of a post;
 - knows the title of each version, from the version's own text;
 - does the difference between two versions of one post;
 - decides the names of posts and versions, which never change and are never given twice.
@@ -34,8 +34,9 @@ How posts and versions are kept, how a title is found in a text, and how two ver
 
 ## Never
 
-- **VB3** Never publishes a version or reads another writer's posts: sharing does.
-- **VB4** Never imposes a schema or special syntax on a post: the project's non-goal VB1
+- **VB3** Never publishes a version: sharing does.
+- **VB4** Never reads another writer's posts: sharing does.
+- **VB5** Never imposes a schema or special syntax on a post: the project's non-goal VB1
   forbids it.
 
 ## Collaborators

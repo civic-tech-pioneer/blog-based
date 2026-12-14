@@ -6,9 +6,9 @@ follower keeps of the writers she follows.
 ## Why
 
 "You follow writers to get their posts, much as you follow a blog" (V6), and what is derived from a
-post must see when the post moves on (V4). Publishing and following meet in one published format
-and the same backends, and none of it touches how a person writes: the index gives this capability
-posts between writers.
+post must see when the post moves on (V4). Publishing and following change together, since a
+follower reads exactly what a writer publishes, and none of it touches how a person writes: the
+index gives this capability posts between writers.
 
 ## Role
 
@@ -24,7 +24,8 @@ Interfacer; information holder of what followers keep.
 
 ## Responsibilities
 
-- decides which versions of a post are published, and that a published version never changes;
+- decides which versions of a post are published;
+- knows that a published version never changes;
 - knows the writer's chosen backend and the address others follow her by;
 - does preparing the published versions for the backend, for the writer's own tools to put there;
 - knows the writers a person follows and every version of theirs kept, as first read;
@@ -33,19 +34,20 @@ Interfacer; information holder of what followers keep.
 
 ## Secrets
 
-The published format and its checks, how each backend is reached, and how the files reach the
-writer's backend without changing a byte.
+What a writer publishes looks like and how a follower checks it, how each backend is reached, and
+how the published versions are packed so that the writer's tools put them there byte for byte.
 
 ## Never
 
-- **VB5** Never holds an account, password or token, and never puts files on a backend
-  itself: the writer's own tools do.
-- **VB6** Never changes or adds a version of the person's own posts: posts does.
+- **VB6** Never holds a backend's account, password or token: the writer keeps them, outside
+  blog-based.
+- **VB7** Never puts files on a backend itself: the writer's own tools do, with her own login.
+- **VB8** Never changes or adds a version of the person's own posts: posts does.
 
 ## Collaborators
 
-Relies on posts for the versions and titles of a post, on the host for state and its one network
-grant, and on the writer's own tools and login for the backend. Relied on by the person's page and
+Relies on posts for the versions and titles of a post, on the host for its state and for reading
+followed writers, and on the writer's own tools and login for the backend. Relied on by the person's page and
 agent, and by followers' copies of blog-based.
 
 ## Success
