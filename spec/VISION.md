@@ -46,13 +46,14 @@ and combined separately. And people now write specifications for agents as much 
 
 1. The writing first: "write posts, keep their versions, publish them, follow other writers, and see
    what has fallen behind its sources" (V1, V3, V4, V6).
-2. Sources and versions recorded per post, so that decisions inside the text can follow (V4).
+2. Sources and versions recorded per post (V4).
 
 ## Success
 
 - A writer and their agent keep one post through many versions, and either of them can say what
   changed between any two.
 - Work derived from a post shows when the post has moved on, and what moved.
+- A writer publishes a post, and a person who follows her reads every version she published.
 
 ## Later
 

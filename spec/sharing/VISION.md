@@ -1,7 +1,7 @@
 # blog-based sharing: vision
 
-sharing is the one place that moves posts between writers: what a writer publishes and what a
-follower keeps of the writers she follows.
+sharing is the one place that decides what a writer publishes and keeps what a follower reads of
+the writers she follows.
 
 ## Why
 
@@ -18,7 +18,7 @@ Interfacer; information holder of what followers keep.
 
 | Goal | How sharing serves it |
 |---|---|
-| V3 Living versions | A published version never changes, and a follower keeps each version as first read. |
+| V3 Living versions | blog-based never changes or withdraws a published version, and a follower keeps each version as first read. |
 | V4 Derived work keeps up | A follower sees a writer's new versions, and when a version she kept has changed. |
 | V6 Following | A writer publishes to a backend of her choice; a follower follows her by her address. |
 
@@ -30,7 +30,8 @@ Interfacer; information holder of what followers keep.
 - does preparing the published versions for the backend, for the writer's own tools to put there;
 - knows the writers a person follows;
 - knows every version kept from a followed writer, as first read;
-- does reading a followed writer's backend on request, keeping only what passes its checks;
+- does reading a followed writer's backend on request;
+- decides which read versions are kept, by their checks;
 - knows which kept versions a writer has since changed on her backend.
 
 ## Secrets
@@ -40,9 +41,9 @@ how the published versions are packed so that the writer's tools put them there 
 
 ## Never
 
-- **VB7** Never holds a backend's credentials or puts files on a backend itself: the project's
-  non-goal VB3 forbids it.
-- **VB8** Never changes a version of the person's own posts: posts does.
+- **VB7** Never holds a backend's credentials: the project's non-goal VB3 forbids it.
+- **VB8** Never puts files on a backend itself: the project's non-goal VB3 forbids it.
+- **VB9** Never saves a version of the person's own posts: posts does.
 
 ## Collaborators
 
