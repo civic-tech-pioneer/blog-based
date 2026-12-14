@@ -6,9 +6,6 @@ agents read. It stays alive: you can change it at any time, others can follow it
 agents build on it." blog-based is "a small local-first app for the writing itself", unlike a
 specification that is written once and left behind by the work it describes.
 
-Quotes are from the post *Blog-based development*, which stays the source of this vision. Each
-sentence here quotes or follows it; a sentence that adds to it is a proposal for its writer.
-
 ## Why
 
 "Writing down what you will build before you build it is an old idea. [...] Writing first shows what
@@ -43,11 +40,12 @@ and combined separately. And people now write specifications for agents as much 
 - **VB2** "Posts are not mapped one to one onto mods." One mod may hold many posts, and a post
   may describe one mod, many mods, or none.
 
-## Order of work
+## Priorities
 
-The writing first: "write posts, keep their versions, publish them, follow other writers, and see
-what has fallen behind its sources". "The first version prepares for [decisions inside the text]
-without building it: sources and versions are recorded per post."
+1. The writing first: "write posts, keep their versions, publish them, follow other writers, and see
+   what has fallen behind its sources" (V1, V3, V4, V6).
+2. Sources and versions recorded per post: "The first version prepares for [decisions inside the
+   text] without building it" (V4).
 
 ## Success
 
