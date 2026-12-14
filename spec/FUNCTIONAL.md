@@ -1,10 +1,22 @@
 # blog-based: functional specification
 
 What blog-based does, observable from its page and its tools, free of technology. Ids are cited
-bare; `TECHNICAL.md` says how.
+bare; `TECHNICAL.md` says how. blog-based is split into two capabilities, each with its own
+FUNCTIONAL in its folder; this index holds the map, the terms both use, the requirements that span
+them, and the journeys.
 
 Statements of what the product does are decided requirements; "may" and "can" about a person or an
 agent describe what the product allows or enables.
+
+## Capabilities
+
+Each capability has a charter (its VISION) under `VISION.md`: what belongs in it, and what belongs
+elsewhere.
+
+| Capability | Responsibility | Offers to the others | Code | Sections |
+|---|---|---|---|---|
+| [posts](posts/FUNCTIONAL.md) | a person's own posts: writing them, their versions, their titles and differences, and keeping them | every version of a post with its title | `logic/src/lib.rs`; the editor of `ui/app.js` | 3, 3.1, 4, 5, 5.1 to 5.4 |
+| [sharing](sharing/FUNCTIONAL.md) | posts between writers: choosing a backend, publishing, following writers and keeping what they published | nothing; it reads posts' versions | `logic/src/publish.rs`, `follow.rs`, `format.rs`, `codec.rs`; the Publish and Following parts of `ui/app.js` | 3.2, 4.1, 4.2, 5.5 to 5.11 |
 
 ## Terms
 
@@ -19,41 +31,9 @@ agent describe what the product allows or enables.
 | latest version | The version of a post with the highest number. |
 | title | The first line of a version's text that is not empty once its leading `#` marks and surrounding white space are removed, without those. |
 | difference | The lines of two versions of one post, in order, each marked added, removed or unchanged. |
-| writer | A person who publishes posts; the person is the writer of their own posts. |
-| backend | Where a writer's published posts live: their own watane channel, or a GitHub Pages site of theirs. |
-| published version | A version that its writer has published; it can be read by those who follow her. |
-| address | The text a writer shares so that others can follow them; it names their backend. |
-| follower | A person who follows a writer from her address. |
-| followed post | A post of a followed writer, as blog-based has read it from her backend. |
 | house style | Drift, the one look of watane and its mods: a light and a dark theme. |
 
 ## Requirements
-
-### 2.1 Writing (serves V1, V2, V3)
-
-- **F-WRITE-1** When a person saves text as a new post, blog-based keeps it as version 1 of a new
-  post with a new post id.
-- **F-WRITE-2** When a person saves changed text of a post, blog-based keeps it as the next version
-  of that post, and every earlier version stays as it was.
-- **F-WRITE-3** If the saved text equals the latest version, blog-based keeps no new version and
-  answers with the latest version.
-- **F-WRITE-4** If the text to save is empty or only white space, blog-based refuses it and says
-  that a post needs text.
-- **F-WRITE-5** blog-based shows each version with its title, and with `Untitled` when it has no
-  title line.
-- **F-WRITE-6** A post id and a version number never change and are never given to another post or
-  version. (V4)
-
-### 2.2 Versions (serves V2, V3)
-
-- **F-VER-1** blog-based lists every post, oldest first, with the title and number of its latest
-  version.
-- **F-VER-2** When a person picks a version of a post, blog-based shows the text of that version
-  exactly as it was saved.
-- **F-VER-3** When a person picks two versions of a post, blog-based shows their difference line by
-  line.
-- **F-VER-4** If a person asks for a post or a version that does not exist, blog-based refuses and
-  names the post or the version.
 
 ### 2.3 Agents (serves V2, V7)
 
@@ -66,53 +46,6 @@ agent describe what the product allows or enables.
 - **F-AGENT-4** An agent chooses a backend, publishes a version, gets what to put on the backend,
   follows a writer, asks for new posts and reads a followed post through the tools, with the same
   results and refusals as the page. (V6)
-
-### 2.4 Keeping (serves V3)
-
-- **F-KEEP-1** Posts and all their versions stay when blog-based or the app it runs in restarts.
-
-### 2.5 Publishing (serves V6, V3)
-
-- **F-PUB-1** A writer chooses their backend in blog-based: their own watane channel, or a GitHub Pages
-  site in a GitHub repository of theirs. They can change it later.
-- **F-PUB-2** When a writer publishes a version of a post, that version and every earlier version of
-  the post become published versions.
-- **F-PUB-3** A version that the writer has not published is never part of what blog-based prepares
-  for publishing.
-- **F-PUB-4** A published version is published with the text exactly as saved, and publishing again
-  only adds posts and versions: a published version never changes and is never withdrawn by
-  blog-based.
-- **F-PUB-5** blog-based holds no account, password or token of any backend. It prepares the
-  published versions for the writer's backend; the writer's own tools put them there. Their own
-  channel needs a coding agent with watane-dev, a web host for the channel and the writer's own login
-  there, and their confirmation in their watane app; GitHub Pages needs their own git login or their
-  agent.
-- **F-PUB-6** blog-based shows the writer their address: for GitHub Pages, once they have chosen it;
-  for their own channel, once its first release has given the channel's link.
-- **F-PUB-7** If a writer publishes before they have chosen a backend, blog-based refuses and says
-  that a backend is needed.
-
-### 2.6 Following (serves V6, V4)
-
-- **F-FOLLOW-1** When a person enters a writer's address, blog-based follows that writer, whichever
-  of the two backends the address names.
-- **F-FOLLOW-2** If an address names neither backend, blog-based refuses it and says which addresses
-  it accepts.
-- **F-FOLLOW-3** For a writer whose backend is their watane channel, blog-based says that the writer's
-  posts come once the follower installs them in watane from the address, and shows them from then on.
-- **F-FOLLOW-4** When a follower asks for new posts, blog-based reads the writer's backend, keeps
-  every published version it has not kept yet, and answers when that read ends. If the page closes
-  or the app restarts mid-read, no read remains shown as ongoing; another request retries versions
-  still missing.
-- **F-FOLLOW-5** blog-based lists each followed writer with the title and number of the latest
-  version of each of their published posts, from what it has kept.
-- **F-FOLLOW-6** When a follower picks a version of a followed post, blog-based shows its text as
-  first kept, with its title.
-- **F-FOLLOW-7** If the index of a backend later gives another SHA-256 for a version blog-based has
-  kept, blog-based keeps the first text and says that the writer's version changed.
-- **F-FOLLOW-8** If a writer's backend cannot be read, blog-based says why and keeps what it kept
-  before.
-- **F-FOLLOW-9** A followed post is read only: no save of the follower changes it.
 
 ### 2.7 Look (serves V2)
 

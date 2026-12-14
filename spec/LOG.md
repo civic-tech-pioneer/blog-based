@@ -3,6 +3,32 @@
 Append-only, newest first. A record: it explains why the documents say what they say, and is never
 cited as a rule.
 
+## 2026-12-14: split into the capabilities posts and sharing; history out
+
+The human (Merlijn, 2026-12-14), on the rollout of the capability structure to every mod: "I would
+rather have it done consistently." Form only: no requirement, section number or meaning changed.
+
+- history out (M12): review rounds, slice ids, issue numbers and build status left TECHNICAL; the
+  channel backend's follower side, which needs another design, got a Not designed yet entry.
+  `[spec] records` set to slice ids.
+- TECHNICAL 5.11, 7 changed: the fuel limit dropped; watane's calls have no fuel or wall-time limit.
+- split: blog-based into posts (F-WRITE, F-VER, F-KEEP; TECHNICAL 3, 3.1, 4, 5, 5.1 to 5.4) and
+  sharing (F-PUB, F-FOLLOW; TECHNICAL 3.2, 4.1, 4.2, 5.5 to 5.11). The index keeps F-AGENT, F-LOOK,
+  Quality, the journeys, Later and Open, and TECHNICAL 1, 2, 6 and the decisions that span both (7).
+  - cohesion: "sharing does posts between writers: publishing to a backend and following writers"
+    covers every F-PUB and F-FOLLOW; "posts knows a person's own posts and their versions" covers
+    F-WRITE, F-VER and F-KEEP.
+  - coupling: sharing reaches posts only to read a post's versions and titles (TECHNICAL 4, 5.2);
+    posts never reads sharing's state. Of the TECHNICAL citations, none goes from posts to sharing.
+  - code: posts is `logic/src/lib.rs`; sharing is `publish.rs`, `follow.rs`, `format.rs`, `codec.rs`
+    and `tests/delivery/`. The page `ui/app.js` holds both, in separate blocks (its Publish and
+    Following parts), which can move to their own script file without splitting another module.
+  - complexity: the sharing slices of `factory/DONE.md` (S219, S222, S224, S231, S335, S461) cite
+    only sharing's sections and TECHNICAL 1 and 6 (S335 also touched `lib.rs`, for the world); the
+    posts slices (S213, S215, S217, S299, S305) touched the editor and TECHNICAL 3 to 5.4 only.
+- proposed for VISION: the project VISION on the template, and charters for posts and sharing
+  (answer: waiting).
+
 ## 2026-12-14: name the separators filtered from page errors
 
 S483 review P1.6, recorded in blog-based#83 and S518: B2's former phrase "separator characters"
