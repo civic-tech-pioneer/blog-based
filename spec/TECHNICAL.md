@@ -667,8 +667,7 @@ change line ends. Any of these would make a follower skip the version for good (
 - C, the cap on what `site` delivers, is one byte size of `archive`'s answer, for both backends:
   12 MiB (12 582 912 bytes), `publish::ARCHIVE_CAP`. Measured on a preview: 9 published
   versions just below 1 MiB give an answer of 12.3 MB in 0.32 s, within host 6.2's 64 MiB of memory (the
-  call holds the texts, the archive and its base64, about 3.5 times the archive) and its fuel and
-  time; the tenth `publish` is refused. A channel's `site.rs` grows by escaping (up to 5 times for
+  call holds the texts, the archive and its base64, about 3.5 times the archive); the tenth `publish` is refused. A channel's `site.rs` grows by escaping (up to 5 times for
   control characters, 1 to 3 times for prose); it is measured against the same C.
   `publish` and `site` refuse above it (5.6).
 - Tests: `regress_S219_archive_roundtrip` (`tests/delivery/run.sh`: about 200 KB of texts with CRLF
@@ -805,9 +804,9 @@ Realises: – (sections 3 to 5)
 | The steps fetch the archive from the page's `/call`, as `sh -c` scripts | no token on a command line, one JSON answer; any shell of the agent runs them the same | low |
 | A post pack carries its texts as ASCII Rust string data (`escape_default`) in `logic/src/site.rs`, published with `--no-source` | watane-dev builds only `wit/**`, `logic/Cargo.toml` and `logic/src/**/*.rs` (dev 6.3); ASCII cannot be renormalised on its way to disk | medium: a data file in packages would be a watane change (dev 6.3, pkg 6.1) |
 | The files reach disk as one base64 ustar archive with `SHA256SUMS`, by commands, never through an agent's context or a clipboard; `site` answers only the steps and the archive's SHA-256 | MCP results are truncated, an agent can rewrite text, a clipboard can change line ends; a mismatched text is skipped by followers for good | low: the delivery is not part of the published format |
-| One cap C on `archive`'s answer in bytes, for both backends: 12 MiB, measured on a preview (5.11) | `site` runs in 64 MiB of memory and within the fuel and time limits (host 6.2), and escaping grows a channel's texts | low |
+| One cap C on `archive`'s answer in bytes, for both backends: 12 MiB, measured on a preview (5.11) | `site` runs in 64 MiB of memory (host 6.2), and escaping grows a channel's texts | low |
 | The writer refuses what readers refuse (a text or index above 1 MiB, more than 10 000 posts) | a published version that readers refuse is never seen, and the format is public from the first pack | high: part of the format |
-| `published.index` takes the writer key, and `writers` lists the packs' keys | one refresh then holds one writer's entries, not every installed pack's whole index within one call's memory and fuel | high: the collect is public once packs export it |
+| `published.index` takes the writer key, and `writers` lists the packs' keys | one refresh then holds one writer's entries, not every installed pack's whole index within one call's memory | high: the collect is public once packs export it |
 | A kept version keeps the index's title of its first keep | a later index cannot retitle a version whose hash, and so `changed`, stays the same | low |
 | Followed names and titles use watane's text rules (dist 4.1) | the follower's page shows text another person wrote; one rule with watane's own | low |
 | blog-based never installs a post pack; the follower does, in watane | an install from a mod needs the `Manage` grant, far more authority than reading posts | low: a request through `watane:host/manage` later |
