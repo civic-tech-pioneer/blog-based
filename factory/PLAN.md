@@ -6,19 +6,12 @@ Kept by the deputy (`/deputy`). The factory's process: `.claude/factory/README.m
 
 ## Sketched
 
-### S518 blog-based: upkeep (S483 r1 polish, #83)
-Sketched 2026-12-14 by Deputy Scissors. Upkeep lane (exempt from the size rule). Builder Codex, reviewer Claude.
-1. The cloud-setup hook's warm path refuses a `$DEST` without `bin/watane` instead of linking a dangling `watane` (P1.2, guard), and its test pins the hook's own failure message, not the stub's stderr (P1.1).
-2. The page-safety test covers a 5-error case ending "; and 2 more" (P1.3).
-3. P1.4 workflow header wording, P1.5 quiet `sha256sum -c`, P1.6 TECHNICAL 721 "line and paragraph separators". Fixes #83.
-- Touches: `.claude/factory/cloud-setup.sh`, `tests/`, `.github/workflows/factory-ci.yml`, `spec/TECHNICAL.md`.
-- Constraints: P1.2's fix in `.claude/factory/cloud-setup.sh` is a synced factory file: also note it on the PR so the factory copy gets it. Protects: guard (P1.2), polish (rest).
-
 ## Done
 
 In `factory/DONE.md`.
 
 ## Deputy decisions
+- 2026-12-14 (Deputy Rock) S518 r1: R1.1 accepted (page keeps Zs and invisible non-Cf characters in a followed writer's error text; pre-existing, no HTML, capped at 300); Not-protected line via #86. Undo: #86.
 
 - 2026-12-12 (Rock), S335 r1 F1.2: the followed-read body cap is the host's 1 MiB end to end (watane host TECHNICAL bounds every 0.2.0 `wasi:http` body to 1 MiB; blog-based's 4 MiB was its own TECHNICAL only). A writer can no longer publish an index or text over 1 MiB. undo: raise both if watane offers a larger per-grant bound.
 - 2026-12-12 (Rock), S335 r1 P1.7: confirmed the build's TECHNICAL changes: package 0.3.0, `import published` dropped, the channel collect deferred (0.2.0 refuses an own collect in an async mod; the channel backend was unbuilt).

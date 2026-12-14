@@ -250,3 +250,12 @@ Sketched 2026-12-12 by Deputy Scissors. Upkeep lane (exempt from the size rule).
 - Constraints: the PR body says `Fixes #72` and `Fixes #73` only for what it does in full, else `Refs`. `.claude/factory/` is the synced factory copy: if the fix belongs in the template (watane-mods `factory/`), say so in the PR body instead of diverging silently.
 
 Done 2026-12-13 (PR #82, bd3f79ed rebase). Digest: upkeep: cloud setup pins the stable toolchain, recovers a partial install and is quiet on success; CI header corrected; the UI three-error limit tested (Fixes #72, #73). Builder Codex, reviewer Claude: r1 0/6 approve. Polish #83. Accepted: R1.1 the synced copy reverts on the next sync (friction, factory change proposed).
+
+### S518 blog-based: upkeep (S483 r1 polish, #83)
+Sketched 2026-12-14 by Deputy Scissors. Upkeep lane (exempt from the size rule). Builder Codex, reviewer Claude.
+1. The cloud-setup hook's warm path refuses a `$DEST` without `bin/watane` instead of linking a dangling `watane` (P1.2, guard), and its test pins the hook's own failure message, not the stub's stderr (P1.1).
+2. The page-safety test covers a 5-error case ending "; and 2 more" (P1.3).
+3. P1.4 workflow header wording, P1.5 quiet `sha256sum -c`, P1.6 TECHNICAL 721 "line and paragraph separators". Fixes #83.
+- Touches: `.claude/factory/cloud-setup.sh`, `tests/`, `.github/workflows/factory-ci.yml`, `spec/TECHNICAL.md`.
+- Constraints: P1.2's fix in `.claude/factory/cloud-setup.sh` is a synced factory file: also note it on the PR so the factory copy gets it. Protects: guard (P1.2), polish (rest).
+Done 2026-12-14: blog-based#85 merged a912ad0f. A cloud session now repairs a half-cached watane install and says when its rustup update fails; B2 wording matches the page. Builder Codex, reviewer Claude, 1 round (0/4). Polish: #86.
