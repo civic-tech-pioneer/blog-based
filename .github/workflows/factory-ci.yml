@@ -5,11 +5,11 @@
 # blog-based (S224, #16): the gate runs on Linux. On macos-15 it was cancelled after 15 to 19 minutes
 # in 3 of 7 runs on 2026-11-30; the API shows each cancelled job with no runner and no steps: it
 # waited for a macOS runner and never started (passing jobs waited 5 to 10 minutes too). The gate
-# (doctor, then contract and unit tests, all WebAssembly) needs nothing of macOS; it ran there only
-# because it originally used watane's macOS release. Here CI builds watane-dev and watane-host
-# from WATANE_TAG and caches them. Cloud setup installs watane and watane-dev from the SHA-pinned Linux archive.
-# CI builds from the tag; the archive and build are not tied to the same commit. The
-# macOS checks run in delivery.yml, whose `watane-dev serve` runs every test before it starts.
+# (cloud-setup fixtures, doctor, then contract and unit tests, all WebAssembly) needs nothing of
+# macOS; it ran there only because it originally used watane's macOS release. Here CI builds
+# watane-dev and watane-host from WATANE_TAG and caches them. Cloud setup installs watane and
+# watane-dev from the SHA-pinned Linux archive; the archive and build are not tied to one commit.
+# The macOS checks run in delivery.yml, whose `watane-dev serve` runs every test before it starts.
 name: factory
 
 on:
