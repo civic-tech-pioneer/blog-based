@@ -39,6 +39,8 @@ and combined separately. And people now write specifications for agents as much 
   and agents both write and read.
 - **VB2** "Posts are not mapped one to one onto mods." One mod may hold many posts, and a post
   may describe one mod, many mods, or none.
+- **VB3** blog-based never holds a writer's account, password or token for where she publishes, and
+  never puts her posts there itself: her own tools do.
 
 ## Priorities
 

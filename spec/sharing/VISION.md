@@ -25,12 +25,13 @@ Interfacer; information holder of what followers keep.
 ## Responsibilities
 
 - decides which versions of a post are published;
-- knows that a published version never changes;
-- knows the writer's chosen backend and the address others follow her by;
+- knows the writer's chosen backend;
+- knows the address others follow the writer by;
 - does preparing the published versions for the backend, for the writer's own tools to put there;
-- knows the writers a person follows and every version of theirs kept, as first read;
+- knows the writers a person follows;
+- knows every version kept from a followed writer, as first read;
 - does reading a followed writer's backend on request, keeping only what passes its checks;
-- knows when a writer's version differs from the one kept, and says so.
+- knows which kept versions a writer has since changed on her backend.
 
 ## Secrets
 
@@ -39,10 +40,9 @@ how the published versions are packed so that the writer's tools put them there 
 
 ## Never
 
-- **VB6** Never holds a backend's account, password or token: the writer keeps them, outside
-  blog-based.
-- **VB7** Never puts files on a backend itself: the writer's own tools do, with her own login.
-- **VB8** Never changes or adds a version of the person's own posts: posts does.
+- **VB7** Never holds a backend's credentials or puts files on a backend itself: the project's
+  non-goal VB3 forbids it.
+- **VB8** Never changes a version of the person's own posts: posts does.
 
 ## Collaborators
 

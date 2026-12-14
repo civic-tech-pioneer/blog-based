@@ -34,9 +34,9 @@ How posts and versions are kept, how a title is found in a text, and how two ver
 
 ## Never
 
-- **VB3** Never publishes a version: sharing does.
-- **VB4** Never reads another writer's posts: sharing does.
-- **VB5** Never imposes a schema or special syntax on a post: the project's non-goal VB1
+- **VB4** Never publishes a version: sharing does.
+- **VB5** Never reads another writer's posts: sharing does.
+- **VB6** Never imposes a schema or special syntax on a post: the project's non-goal VB1
   forbids it.
 
 ## Collaborators
