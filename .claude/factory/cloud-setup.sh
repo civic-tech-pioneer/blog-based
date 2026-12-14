@@ -36,14 +36,14 @@ ROOT=$HOME/.local/watane
 ARCH=watane-$VERSION-x86_64-unknown-linux-gnu
 DEST=$ROOT/$ARCH-$SHA
 mkdir -p "$BIN" "$ROOT" || { echo "cloud-setup: cannot create install directories" >&2; exit 1; }
-if [ ! -x "$DEST/bin/watane-dev" ]; then
+if [ ! -x "$DEST/bin/watane-dev" ] || [ ! -x "$DEST/bin/watane" ]; then
   TMP=$(mktemp -d) || { echo "cloud-setup: cannot create download directory" >&2; exit 1; }
   trap 'rm -rf "$TMP"' EXIT
   URL=https://github.com/civic-tech-pioneer/watane/releases/download/$TAG/$ARCH.tar.gz
   curl -fLsS --retry 2 -o "$TMP/$ARCH.tar.gz" "$URL" || {
     echo "cloud-setup: could not download $URL" >&2; exit 1;
   }
-  (cd "$TMP" && printf '%s  %s\n' "$SHA" "$ARCH.tar.gz" | sha256sum -c -) || {
+  (cd "$TMP" && printf '%s  %s\n' "$SHA" "$ARCH.tar.gz" | sha256sum -c - >/dev/null) || {
     echo "cloud-setup: release archive checksum failed" >&2; exit 1;
   }
   tar xzf "$TMP/$ARCH.tar.gz" -C "$TMP" || {

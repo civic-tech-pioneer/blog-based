@@ -49,7 +49,7 @@ run_setup '' true
 if WRONG_VERSION=1 run_setup test '' 2>"$tmp/err"; then echo 'FAIL accepted wrong version'; exit 1; fi
 grep -q 'expected watane-dev' "$tmp/err"
 if FAIL_TARGETS=1 FAIL_UPDATE=1 run_setup test '' 2>"$tmp/err"; then echo 'FAIL ignored rustup failure'; exit 1; fi
-grep -q 'update stable failed' "$tmp/err"
+grep -q 'cloud-setup: rustup update stable failed' "$tmp/err" || { echo 'FAIL no setup error on failed update'; exit 1; }
 if DOCTOR_BAD=1 run_setup test '' 2>"$tmp/err"; then echo 'FAIL ignored doctor failure'; exit 1; fi
 grep -q 'doctor failed' "$tmp/err"
 sh "$root/tests/cloud-setup-download.sh"
