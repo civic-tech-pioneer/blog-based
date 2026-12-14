@@ -69,5 +69,21 @@ run('regress_S461_page_safety', async (p) => {
       limited.includes('failure 3') || !limited.endsWith('; and 1 more')) {
     failures.push('four errors did not show three details and a remainder: ' + JSON.stringify(limited));
   }
+  // AC1 (#83 P1.3, F-FOLLOW-8): a second remainder count catches a fixed "; and 1 more".
+  await p.evaluate(() => {
+    window.__writers = Array.from({ length: 5 }, (_, i) => ({
+      id: 'five' + i, address: 'github:five/' + i + '@main', name: 'Five ' + i,
+      posts: [], waiting: false, error: 'five failure ' + i,
+    }));
+    window.__refreshes = Array.from({ length: 5 }, () => ({ kept: 0, remaining: 0, error: null }));
+    window.__sendChanged();
+  });
+  await p.click('#check');
+  await p.waitForFunction(() => document.querySelector('#check-note').textContent.startsWith('Could not check:'));
+  const five = await p.locator('#check-note').textContent();
+  if (!five.includes('five failure 0') || !five.includes('five failure 1') || !five.includes('five failure 2') ||
+      five.includes('five failure 3') || five.includes('five failure 4') || !five.endsWith('; and 2 more')) {
+    failures.push('five errors did not show three details and two more: ' + JSON.stringify(five));
+  }
   return failures;
 });
