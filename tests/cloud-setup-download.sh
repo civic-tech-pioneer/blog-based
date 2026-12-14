@@ -38,6 +38,15 @@ run_setup() {
 }
 run_setup "$tmp/home" "$tmp/cargo" "$tmp/release.tar.gz" >"$tmp/out" 2>"$tmp/err"
 [ -L "$tmp/cargo/bin/watane" ] && [ -L "$tmp/cargo/bin/watane-dev" ]
+# AC3 (#83 P1.5): checksum verification should not write an OK line on success.
+[ ! -s "$tmp/out" ] || { echo 'FAIL successful cold setup wrote to stdout'; exit 1; }
+# AC1 (#83 P1.2): a warm DEST with only watane-dev must be replaced, not trusted.
+mkdir -p "$tmp/warm-home/.local/watane/$arch-$sha/bin"
+cp "$tmp/release/$arch/bin/watane-dev" "$tmp/warm-home/.local/watane/$arch-$sha/bin/"
+run_setup "$tmp/warm-home" "$tmp/warm-cargo" "$tmp/release.tar.gz" >"$tmp/out" 2>"$tmp/err" || {
+  echo 'FAIL incomplete warm install was not repaired'; exit 1;
+}
+[ -x "$tmp/warm-home/.local/watane/$arch-$sha/bin/watane" ] || { echo 'FAIL warm install lacks watane'; exit 1; }
 # AC2 (#72 P2.3): a partial prior install is replaced, and unrelated binaries stay unlinked.
 printf '#!/bin/sh\nexit 0\n' > "$tmp/release/$arch/bin/unrelated"
 chmod +x "$tmp/release/$arch/bin/unrelated"
