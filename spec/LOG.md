@@ -3,6 +3,13 @@
 Append-only, newest first. A record: it explains why the documents say what they say, and is never
 cited as a rule.
 
+## 2026-12-14: name the separators filtered from page errors
+
+S483 review P1.6, recorded in blog-based#83 and S518: B2's former phrase "separator characters"
+could include ordinary spaces, but the page filters only line and paragraph separators.
+
+- TECHNICAL 6 B2 clarified: "line and paragraph separators"; no boundary or behaviour changed.
+
 ## 2026-12-01: the house style, Drift
 
 The human, 2026-12-01: chose a house style named Drift for watane and every mod (slick lines, soft
